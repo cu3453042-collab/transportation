@@ -3,24 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>AI 交通方式、時間與花費估算器（韓／日／泰）</title>
+  <title>AI 交通方式、時間與花費估算器（台／韓／日／泰）</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --sub: #94a3b8; --accent: #38bdf8; --emerald: #10b981; --amber: #f59e0b; --purple: #a855f7; }
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --sub: #94a3b8; --accent: #38bdf8; --emerald: #10b981; --amber: #f59e0b; --purple: #a855f7; --naver: #03c75a; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100dvh; }
     header { padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #334155; }
     .row { display: flex; gap: 8px; width: 100%; align-items: center; flex-wrap: wrap; }
     input, select { background: var(--bg); color: var(--text); border: 1px solid #475569; padding: 9px 11px; border-radius: 8px; font-size: 13px; }
     .row input[type="password"], .row input[type="text"] { flex: 1; min-width: 160px; }
-    .country-tabs { display: flex; gap: 6px; width: 100%; }
-    .country-tab { flex: 1; background: #0f172a; color: var(--sub); border: 1px solid #334155; border-radius: 8px; padding: 8px 6px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
+    .country-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+    .country-tab { background: #0f172a; color: var(--sub); border: 1px solid #334155; border-radius: 8px; padding: 8px 4px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; white-space: nowrap; }
     .country-tab.active { background: #162a45; color: var(--accent); border-color: var(--accent); }
-    .fx-box { display: flex; align-items: center; gap: 6px; width: 100%; background: #0f172a; border: 1px solid #334155; padding: 6px 10px; border-radius: 8px; font-size: 13px; }
+    .fx-box { display: flex; align-items: center; gap: 6px; width: 100%; background: #0f172a; border: 1px solid #334155; padding: 6px 10px; border-radius: 8px; font-size: 13px; min-height: 40px; }
     .fx-curr-label { font-weight: 700; color: var(--accent); }
     .fx-box input { flex: 1; min-width: 70px; max-width: 115px; padding: 5px 8px; font-size: 14px; font-weight: 800; color: var(--amber); text-align: right; }
     .fx-tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #1e293b; color: var(--sub); }
     .fx-tag.manual { background: #451a03; color: #fcd34d; }
     .fx-btn { background: #334155; color: #f8fafc; border: none; border-radius: 6px; padding: 6px 9px; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: auto; }
+    .tw-fx-notice { color: #34d399; font-size: 12px; font-weight: 600; }
     #status { padding: 6px 14px; font-size: 12px; color: var(--accent); background: #020617; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     main { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; width: 100%; margin: 0 auto; padding-bottom: 32px; }
     .route-panel { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -33,6 +34,8 @@
     .btn-calc { width: 100%; background: linear-gradient(135deg, #38bdf8, #a855f7); color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
     .btn-calc:disabled { opacity: 0.45; cursor: not-allowed; }
     .overview-box { background: #162032; border-left: 4px solid var(--accent); padding: 11px 13px; border-radius: 10px; font-size: 13px; line-height: 1.55; color: #e2e8f0; display: none; }
+    .local-copy-row { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #0f172a; padding: 7px 10px; border-radius: 8px; font-size: 12px; color: #cbd5e1; }
+    .copy-mini-btn { background: #334155; color: #f8fafc; border: none; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
     #resultList { display: flex; flex-direction: column; gap: 12px; }
     .mode-card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
     .mode-card.best { border-color: var(--emerald); }
@@ -47,9 +50,12 @@
     .metric-val.cost { color: var(--amber); }
     .metric-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
     .mode-steps { font-size: 13px; color: #cbd5e1; line-height: 1.55; background: #0f172a; padding: 10px 12px; border-radius: 10px; }
+    .fare-basis { font-size: 11px; color: #94a3b8; }
     .map-link-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .map-btn { flex: 1; text-align: center; text-decoration: none; background: #334155; color: #f8fafc; padding: 9px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+    .map-btn { flex: 1; text-align: center; text-decoration: none; background: #334155; color: #f8fafc; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; }
     .map-btn:hover { background: #475569; }
+    .map-btn.naver { background: #064e3b; color: #6ee7b7; border: 1px solid var(--naver); }
+    .map-btn.naver:hover { background: #065f46; }
     .empty-box { text-align: center; color: var(--sub); padding: 36px 16px; font-size: 14px; line-height: 1.7; background: var(--card); border-radius: 14px; border: 1px dashed #334155; }
   </style>
 </head>
@@ -61,38 +67,40 @@
   </div>
 
   <div class="country-tabs" id="countryTabs">
-    <button type="button" class="country-tab active" data-curr="KRW">🇰🇷 韓國 (KRW)</button>
+    <button type="button" class="country-tab active" data-curr="TWD">🇹🇼 台灣 (TWD)</button>
+    <button type="button" class="country-tab" data-curr="KRW">🇰🇷 韓國 (KRW)</button>
     <button type="button" class="country-tab" data-curr="JPY">🇯🇵 日本 (JPY)</button>
     <button type="button" class="country-tab" data-curr="THB">🇹🇭 泰國 (THB)</button>
   </div>
 
-  <div class="fx-box">
-    <span>1 TWD =</span>
+  <div class="fx-box" id="fxBox">
+    <span id="fxPrefix">1 TWD =</span>
     <input type="number" id="rateInput" step="any" placeholder="匯率">
-    <span class="fx-curr-label" id="currCodeLabel">KRW</span>
+    <span class="fx-curr-label" id="currCodeLabel">TWD</span>
     <span class="fx-tag" id="rateModeTag">自動</span>
     <button type="button" class="fx-btn" id="autoFxBtn">↻ 抓最新匯率</button>
+    <span class="tw-fx-notice" id="twFxNotice" style="display:none;">🇹🇼 台灣本地新台幣（NT$）直接計價，無需匯率換算</span>
   </div>
 </header>
 
 <div id="status">
-  <span id="statusText">免綁卡零扣款風險｜輸入起點與終點即可估算時間與台幣車資</span>
+  <span id="statusText">免綁卡｜支援台灣、韓國、日本、泰國交通時間與票價估算</span>
   <span id="fxTimeText" style="color:#94a3b8;"></span>
 </div>
 
 <main>
   <div class="route-panel">
     <div class="row">
-      <input type="text" id="cityInput" placeholder="城市（例：首爾、東京、曼谷）" value="首爾">
+      <input type="text" id="cityInput" placeholder="城市／區域（例：台中、台北、首爾、東京、曼谷）" value="台中">
       <input type="text" id="paxInput" placeholder="同行人數（例：1人、2人）" value="1人" style="max-width:130px;">
     </div>
     <div class="point-row">
       <span class="point-badge badge-start">起</span>
-      <input type="text" id="originInput" placeholder="出發地（例：仁川機場第一航廈、弘大入口站）">
+      <input type="text" id="originInput" placeholder="出發地（例：台中火車站、國立中興大學、仁川機場）">
     </div>
     <div class="point-row">
       <span class="point-badge badge-end">終</span>
-      <input type="text" id="destInput" placeholder="目的地（例：KBS Arena、明洞站）">
+      <input type="text" id="destInput" placeholder="目的地（例：高鐵台中站、桃園機場、KBS Arena）">
       <button type="button" class="swap-btn" id="swapBtn" title="起終點互換">⇅</button>
     </div>
     <button type="button" class="btn-calc" id="calcBtn">估算交通方式、時間與花費</button>
@@ -102,7 +110,7 @@
 
   <div id="resultList">
     <div class="empty-box">
-      輸入出發地與目的地後，會自動比較<b>地鐵／機場快線、公車、計程車／網約車</b>的預估時間、轉乘路線與當地車資，並自動換算成台幣金額（計程車也會幫你算每人平均分攤花費）。
+      選擇上方地區（<b>台灣／韓國／日本／泰國</b>）並輸入出發地與目的地，即會比較<b>高鐵／台鐵／捷運、公車／客運、計程車／網約車</b>的預估時間與台幣花費；台灣、日本、泰國支援一鍵開啟 <b>Google Maps</b>，韓國則自動帶入韓文地名開啟 <b>Naver Map</b>。
     </div>
   </div>
 </main>
@@ -110,10 +118,12 @@
 <script>
   const geminiKeyInput = document.getElementById('geminiKey');
   const countryTabs = document.querySelectorAll('.country-tab');
+  const fxPrefix = document.getElementById('fxPrefix');
   const rateInput = document.getElementById('rateInput');
   const currCodeLabel = document.getElementById('currCodeLabel');
   const rateModeTag = document.getElementById('rateModeTag');
   const autoFxBtn = document.getElementById('autoFxBtn');
+  const twFxNotice = document.getElementById('twFxNotice');
   const statusText = document.getElementById('statusText');
   const fxTimeText = document.getElementById('fxTimeText');
   const cityInput = document.getElementById('cityInput');
@@ -129,15 +139,48 @@
   const MANUAL_FX_KEY = 'twd_kjt_manual_fx_v1';
 
   const COUNTRY_META = {
-    KRW: { country: '韓國', defaultCity: '首爾', decimals: 2, taxiApp: 'Kakao T / Uber' },
-    JPY: { country: '日本', defaultCity: '東京', decimals: 3, taxiApp: 'GO / Uber' },
-    THB: { country: '泰國', defaultCity: '曼谷', decimals: 4, taxiApp: 'Grab / Bolt' }
+    TWD: {
+      country: '台灣',
+      defaultCity: '台中',
+      decimals: 0,
+      taxiApp: 'Uber / 55688 / LINE GO',
+      modesHint: '高鐵、台鐵、捷運／公車／客運、計程車／Uber',
+      originPlaceholder: '出發地（例：台中火車站、國立中興大學、台北車站）',
+      destPlaceholder: '目的地（例：高鐵台中站、桃園機場第一航廈、高雄巨蛋）'
+    },
+    KRW: {
+      country: '韓國',
+      defaultCity: '首爾',
+      decimals: 2,
+      taxiApp: 'Kakao T / Uber',
+      modesHint: '地鐵／機場快線 AREX、直達巴士／市區公車、計程車／Kakao T',
+      originPlaceholder: '出發地（例：仁川機場第一航廈、弘大入口站）',
+      destPlaceholder: '目的地（例：KBS Arena、明洞站）'
+    },
+    JPY: {
+      country: '日本',
+      defaultCity: '東京',
+      decimals: 3,
+      taxiApp: 'GO / Uber',
+      modesHint: 'JR／地鐵／機場特快、利木津巴士／公車、計程車／GO',
+      originPlaceholder: '出發地（例：成田機場、新宿站）',
+      destPlaceholder: '目的地（例：渋谷站、東京巨蛋）'
+    },
+    THB: {
+      country: '泰國',
+      defaultCity: '曼谷',
+      decimals: 4,
+      taxiApp: 'Grab / Bolt',
+      modesHint: 'BTS 空鐵／MRT 地鐵／機場快線、公車／渡輪、計程車／Grab／Bolt',
+      originPlaceholder: '出發地（例：素萬那普機場、Asok 站）',
+      destPlaceholder: '目的地（例：暹羅百麗宮、鄭王廟）'
+    }
   };
 
-  let autoRates = { KRW: 43.0, JPY: 4.8, THB: 1.06, TWD: 1 };
+  let autoRates = { TWD: 1, KRW: 43.0, JPY: 4.8, THB: 1.06 };
   let manualRates = JSON.parse(localStorage.getItem(MANUAL_FX_KEY) || '{}');
-  let activeCurrency = localStorage.getItem('transit_curr') || 'KRW';
-  if (!COUNTRY_META[activeCurrency]) activeCurrency = 'KRW';
+  let activeCurrency = localStorage.getItem('transit_curr') || 'TWD';
+  if (!COUNTRY_META[activeCurrency]) activeCurrency = 'TWD';
 
   let geminiKeyIdx = 0;
   let cachedGeminiModels = null;
@@ -160,20 +203,40 @@
     return autoRates[c] || null;
   }
 
-  function syncUiForCurrency(curr, updateCity = false) {
+  function syncUiForCurrency(curr, updateInputs = false) {
     activeCurrency = curr;
     localStorage.setItem('transit_curr', curr);
 
     countryTabs.forEach(btn => btn.classList.toggle('active', btn.dataset.curr === curr));
-    currCodeLabel.textContent = curr;
-    if (updateCity) {
-      cityInput.value = COUNTRY_META[curr].defaultCity;
+    const meta = COUNTRY_META[curr];
+    if (updateInputs) {
+      cityInput.value = meta.defaultCity;
+      originInput.placeholder = meta.originPlaceholder;
+      destInput.placeholder = meta.destPlaceholder;
     }
+
+    if (curr === 'TWD') {
+      fxPrefix.style.display = 'none';
+      rateInput.style.display = 'none';
+      currCodeLabel.style.display = 'none';
+      rateModeTag.style.display = 'none';
+      autoFxBtn.style.display = 'none';
+      twFxNotice.style.display = 'inline';
+      return;
+    }
+
+    fxPrefix.style.display = 'inline';
+    rateInput.style.display = 'inline-block';
+    currCodeLabel.style.display = 'inline';
+    rateModeTag.style.display = 'inline-block';
+    autoFxBtn.style.display = 'inline-block';
+    twFxNotice.style.display = 'none';
+    currCodeLabel.textContent = curr;
 
     const isManual = typeof manualRates[curr] === 'number' && manualRates[curr] > 0;
     const rateVal = getEffectiveRate(curr);
     if (rateVal) {
-      const dec = COUNTRY_META[curr].decimals;
+      const dec = meta.decimals;
       rateInput.value = isManual ? rateVal : Number(rateVal.toFixed(dec));
     }
 
@@ -195,7 +258,7 @@
 
   rateInput.addEventListener('input', () => {
     const val = parseFloat(rateInput.value);
-    if (val > 0) {
+    if (val > 0 && activeCurrency !== 'TWD') {
       manualRates[activeCurrency] = val;
       localStorage.setItem(MANUAL_FX_KEY, JSON.stringify(manualRates));
       rateModeTag.textContent = '手動自訂';
@@ -205,6 +268,7 @@
   });
 
   autoFxBtn.onclick = () => {
+    if (activeCurrency === 'TWD') return;
     delete manualRates[activeCurrency];
     localStorage.setItem(MANUAL_FX_KEY, JSON.stringify(manualRates));
     loadTwdRates(true);
@@ -219,9 +283,9 @@
   async function loadTwdRates(forceRefresh = false) {
     const cached = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null');
     if (!forceRefresh && cached && (Date.now() - cached.savedAt < 6 * 3600 * 1000)) {
-      autoRates = cached.rates;
+      autoRates = { ...cached.rates, TWD: 1 };
       syncUiForCurrency(activeCurrency, false);
-      fxTimeText.textContent = `快取匯率 (${new Date(cached.savedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })})`;
+      fxTimeText.textContent = `外幣快取 (${new Date(cached.savedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })})`;
       return;
     }
 
@@ -229,7 +293,7 @@
       const res = await fetch('https://open.er-api.com/v6/latest/TWD');
       const data = await res.json();
       if (data?.result === 'success' && data.rates) {
-        autoRates = { KRW: data.rates.KRW, JPY: data.rates.JPY, THB: data.rates.THB, TWD: 1 };
+        autoRates = { TWD: 1, KRW: data.rates.KRW, JPY: data.rates.JPY, THB: data.rates.THB };
         localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), rates: autoRates }));
         syncUiForCurrency(activeCurrency, false);
         fxTimeText.textContent = `即時匯率 (${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })})`;
@@ -242,7 +306,7 @@
       const res2 = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/twd.json');
       const data2 = await res2.json();
       if (data2?.twd) {
-        autoRates = { KRW: data2.twd.krw, JPY: data2.twd.jpy, THB: data2.twd.thb, TWD: 1 };
+        autoRates = { TWD: 1, KRW: data2.twd.krw, JPY: data2.twd.jpy, THB: data2.twd.thb };
         localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), rates: autoRates }));
         syncUiForCurrency(activeCurrency, false);
         fxTimeText.textContent = '備援匯率已更新';
@@ -286,30 +350,33 @@
     if (!origin || !dest) return alert('請輸入出發地與目的地！');
 
     const meta = COUNTRY_META[activeCurrency];
-    const prompt = `你是一位精通${meta.country}（${city}）大眾運輸與計程車費率的旅遊交通規劃師。
-請規劃從「${origin}」到「${dest}」（城市：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的 3 到 4 種主要交通方式（例如：地鐵／機場快線、直達巴士／市區公車、計程車／${meta.taxiApp}）。
+    const prompt = `你是一位精通${meta.country}（${city}及跨縣市）大眾運輸票價與計程車官方費率表的旅遊交通規劃師。
+請規劃從「${origin}」到「${dest}」（主要城市／地區：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的 3 到 4 種主要交通方式（例如：${meta.modesHint}）。
 請嚴格只輸出合法 JSON 物件（不要用 \`\`\`json 包裹，不要加任何前後說明）：
 {
-  "overview": "一句話總結兩地距離與最推薦的省時／省錢選擇",
-  "origin_local": "出發地的當地語言名稱（方便貼進當地地圖 App）",
-  "dest_local": "目的地的當地語言名稱（方便貼進當地地圖 App）",
+  "overview": "一句話總結兩地距離（約幾公里）與最推薦的省時／省錢選擇",
+  "origin_local": "出發地的精準當地標準地名或站名（台灣填繁體中文標準站名/地標名；韓國務必填純韓文站名或地標名，不要加英文或中文括號）",
+  "dest_local": "目的地的精準當地標準地名或站名（台灣填繁體中文標準站名/地標名；韓國務必填純韓文站名或地標名，不要加英文或中文括號）",
   "options": [
     {
-      "mode": "地鐵（機場快線 AREX 普通車）",
+      "mode": "具體交通工具名稱（如：台鐵區間車／高鐵標準車廂／市區公車／計程車）",
       "badge": "最省錢推薦",
-      "gmaps_mode": "transit",
-      "duration_text": "約 55 分鐘",
-      "cost_min": 4450,
-      "cost_max": 4800,
+      "nav_mode": "transit",
+      "duration_text": "約 35 分鐘",
+      "distance_km": 18.5,
+      "cost_min": 35,
+      "cost_max": 45,
       "is_per_vehicle": false,
-      "route_detail": "說明搭乘路線、轉乘站名與步行時間"
+      "fare_basis": "依官方票價區間或起跳＋里程跳表費率推算（若有高鐵大學生優惠或電子票證折扣可一併補充）",
+      "route_detail": "說明搭乘路線、車次／線別、轉乘站名與步行時間"
     }
   ]
 }
 規則：
 1. cost_min 與 cost_max 必須是純數字（當地幣別 ${activeCurrency} 單趟車資區間；若固定票價則兩者填相同數字）。
-2. 若該交通工具是以「整台車計費」（如計程車、Grab、Kakao T），is_per_vehicle 填 true；若是「按人頭買票」（如地鐵、公車、機場巴士），is_per_vehicle 填 false。
-3. gmaps_mode 僅能填 transit、driving 或 walking。`;
+2. 台灣部分：請依台灣高鐵標準車廂全票（可於 fare_basis 備註大學生折扣參考）、台鐵對號／區間票價、雙北／台中／高雄捷運與公車電子票證費率、以及各縣市計程車官方跳表費率精算。
+3. 若該交通工具是以「整台車計費」（如計程車、Uber、55688、Grab、Kakao T），is_per_vehicle 填 true；若是「按人頭買票」（如高鐵、台鐵、地鐵、公車、客運），is_per_vehicle 填 false。
+4. nav_mode 僅能填 transit、driving 或 walking。`;
 
     calcBtn.disabled = true;
     statusText.textContent = `正在規劃 ${origin} → ${dest} 的路線與車資...`;
@@ -361,7 +428,9 @@
             city
           };
           renderRouteCards(lastResultData);
-          statusText.textContent = `規劃完成（使用 ${model}，台幣金額已依上方匯率即時換算）`;
+          statusText.textContent = activeCurrency === 'TWD'
+            ? `規劃完成（使用 ${model}，台灣新台幣直接計價）`
+            : `規劃完成（使用 ${model}，台幣金額已依上方匯率即時換算）`;
           calcBtn.disabled = false;
           return;
         } catch (err) {
@@ -380,23 +449,63 @@
     if (!rate) return '';
     const minTwd = Math.round(minForeign / rate);
     const maxTwd = Math.round(maxForeign / rate);
-    if (minTwd === maxTwd) return `約 NT$ ${minTwd.toLocaleString()}`;
-    return `約 NT$ ${minTwd.toLocaleString()} ～ ${maxTwd.toLocaleString()}`;
+    if (minTwd === maxTwd) return curr === 'TWD' ? `NT$ ${minTwd.toLocaleString()}` : `約 NT$ ${minTwd.toLocaleString()}`;
+    return curr === 'TWD'
+      ? `NT$ ${minTwd.toLocaleString()} ～ ${maxTwd.toLocaleString()}`
+      : `約 NT$ ${minTwd.toLocaleString()} ～ ${maxTwd.toLocaleString()}`;
   }
 
   function formatForeignRange(minForeign, maxForeign, curr) {
+    if (curr === 'TWD') return '新台幣本地計價';
     if (minForeign === maxForeign) return `${minForeign.toLocaleString()} ${curr}`;
     return `${minForeign.toLocaleString()} ～ ${maxForeign.toLocaleString()} ${curr}`;
   }
 
+  function buildMapNavigation(data, navMode) {
+    const curr = data.currency || activeCurrency;
+    const localStart = (data.origin_local || data.origin).trim();
+    const localEnd = (data.dest_local || data.dest).trim();
+
+    if (curr === 'KRW') {
+      const pathType = navMode === 'driving' ? '1' : (navMode === 'walking' ? '2' : '0');
+      const url = `https://m.map.naver.com/route.nhn?menu=route&sname=${encodeURIComponent(localStart)}&ename=${encodeURIComponent(localEnd)}&pathType=${pathType}&showMap=true`;
+      return {
+        url,
+        label: '🟢 開啟 Naver Map 路線與官方票價',
+        isNaver: true
+      };
+    }
+
+    const prefix = curr === 'TWD' ? '台灣 ' : `${data.city} `;
+    const qOrigin = encodeURIComponent(`${prefix}${localStart}`);
+    const qDest = encodeURIComponent(`${prefix}${localEnd}`);
+    const tMode = navMode === 'driving' ? 'driving' : (navMode === 'walking' ? 'walking' : 'transit');
+    return {
+      url: `https://www.google.com/maps/dir/?api=1&origin=${qOrigin}&destination=${qDest}&travelmode=${tMode}`,
+      label: '🗺️ 開啟 Google Maps 查看實際班次與路線',
+      isNaver: false
+    };
+  }
+
   function renderRouteCards(data) {
     const curr = data.currency || activeCurrency;
+    const localStart = data.origin_local || data.origin;
+    const localEnd = data.dest_local || data.dest;
+
     if (data.overview) {
       overviewBox.style.display = 'block';
-      overviewBox.innerHTML = `<b>💡 路線總覽：</b>${escapeHtml(data.overview)}` +
-        (data.origin_local || data.dest_local
-          ? `<div style="margin-top:6px;font-size:12px;color:#94a3b8;">當地地名參考：${escapeHtml(data.origin_local || data.origin)} → ${escapeHtml(data.dest_local || data.dest)}</div>`
-          : '');
+      overviewBox.innerHTML = `
+        <div><b>💡 路線總覽：</b>${escapeHtml(data.overview)}</div>
+        <div class="local-copy-row">
+          <span>標準地名：<b>${escapeHtml(localStart)}</b> → <b>${escapeHtml(localEnd)}</b></span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="copy-mini-btn" id="copyStartBtn">複製起點</button>
+            <button type="button" class="copy-mini-btn" id="copyEndBtn">複製終點</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('copyStartBtn').onclick = () => copyText(localStart, '起點地名');
+      document.getElementById('copyEndBtn').onclick = () => copyText(localEnd, '終點地名');
     } else {
       overviewBox.style.display = 'none';
     }
@@ -409,11 +518,8 @@
       const twdText = formatTwdRange(minC, maxC, curr);
       const foreignText = formatForeignRange(minC, maxC, curr);
       const unitNote = opt.is_per_vehicle ? '整車總車資（多人可分攤）' : '單人票價';
-
-      const qOrigin = encodeURIComponent(`${data.city} ${data.origin}`);
-      const qDest = encodeURIComponent(`${data.city} ${data.dest}`);
-      const tMode = opt.gmaps_mode === 'driving' ? 'driving' : (opt.gmaps_mode === 'walking' ? 'walking' : 'transit');
-      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${qOrigin}&destination=${qDest}&travelmode=${tMode}`;
+      const navInfo = buildMapNavigation(data, opt.nav_mode);
+      const distStr = opt.distance_km ? `・約 ${opt.distance_km} km` : '';
 
       const card = document.createElement('div');
       card.className = idx === 0 ? 'mode-card best' : 'mode-card';
@@ -426,7 +532,7 @@
         </div>
         <div class="mode-metrics">
           <div class="metric-pill">
-            <div class="metric-label">預估所需時間</div>
+            <div class="metric-label">預估所需時間${distStr}</div>
             <div class="metric-val">${escapeHtml(opt.duration_text || '-')}</div>
           </div>
           <div class="metric-pill">
@@ -436,12 +542,19 @@
           </div>
         </div>
         <div class="mode-steps">${escapeHtml(opt.route_detail || '')}</div>
+        ${opt.fare_basis ? `<div class="fare-basis">📌 計價依據：${escapeHtml(opt.fare_basis)}</div>` : ''}
         <div class="map-link-row">
-          <a class="map-btn" href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">🗺️ 開啟 Google Maps 查看實際班次與路線</a>
+          <a class="map-btn ${navInfo.isNaver ? 'naver' : ''}" href="${navInfo.url}" target="_blank" rel="noopener noreferrer">${navInfo.label}</a>
         </div>
       `;
       resultList.appendChild(card);
     });
+  }
+
+  function copyText(txt, label) {
+    navigator.clipboard?.writeText(txt).then(() => {
+      statusText.textContent = `已複製${label}：「${txt}」`;
+    }).catch(() => {});
   }
 
   function escapeHtml(str) {
