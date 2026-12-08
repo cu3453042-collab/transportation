@@ -118,7 +118,7 @@
 </header>
 
 <div id="status">
-  <span id="statusText">免綁卡｜全列直達車號，時間以最快直達快線為基準（不因支線灌水）</span>
+  <span id="statusText">免綁卡｜全列直達車號，精準區分公車站牌步行與轉乘方案</span>
   <span id="fxTimeText" style="color:#94a3b8;"></span>
 </div>
 
@@ -153,7 +153,7 @@
 
   <div id="resultList">
     <div class="empty-box">
-      系統會將<b>【所有免轉乘直達公車號碼】</b>按速度由快到慢全列在同一張主卡（<b>時間精準鎖定最快快線，不被慢速支線拉長</b>），並將<b>【需轉乘路線】</b>獨立列在另一張卡片。
+      系統會將<b>【所有一車直達公車號碼】</b>按速度由快到慢全列在同一張主卡（<b>時間鎖定最快快線，公車站牌步行不誤判為大站中心</b>），並將<b>【需轉乘路線】</b>獨立列在另一張卡片。
     </div>
   </div>
 </main>
@@ -191,7 +191,6 @@
       countryCode: 'tw',
       defaultCity: '台中',
       decimals: 0,
-      modesHint: '① 免轉乘直達公車（全列所有可一車直達的公車號碼，最快幹線排第一）；② 需轉乘公車／公車轉捷運（獨立一欄）；③ 捷運／台鐵／高鐵；④ 計程車／Uber',
       originPlaceholder: '出發地（例：國立中興大學、台中市南區興大路145號）',
       destPlaceholder: '目的地（例：台中火車站、高鐵台中站）'
     },
@@ -200,7 +199,6 @@
       countryCode: 'kr',
       defaultCity: '首爾',
       decimals: 2,
-      modesHint: '① 免轉乘直達快線公車（全列所有可一車直達的藍色幹線／支線公車號碼，最快藍色幹線排第一）；② 需轉乘公車／公車轉地鐵方案（獨立一欄）；③ 首爾地鐵（如 2號線轉5號線／9號線）；④ 計程車／Kakao T',
       originPlaceholder: '出發地（貼上訂房網韓文地址，含舊地番與郵遞區號均可）',
       destPlaceholder: '目的地（例：KBS Arena、明洞站）'
     },
@@ -209,7 +207,6 @@
       countryCode: 'jp',
       defaultCity: '東京',
       decimals: 3,
-      modesHint: '① 免轉乘直達巴士／路線（全列所有可一車直達的系統號碼，最快線排第一）；② 需轉乘公車／巴士轉地鐵方案（獨立一欄）；③ JR／東京地鐵；④ 計程車／GO',
       originPlaceholder: '出發地（貼上飯店日文或英文確切地址）',
       destPlaceholder: '目的地（例：東京巨蛋、渋谷站）'
     },
@@ -218,7 +215,6 @@
       countryCode: 'th',
       defaultCity: '曼谷',
       decimals: 4,
-      modesHint: '① 免轉乘直達冷氣公車（全列所有可一車直達的路線號碼，最快線排第一）；② 需轉乘公車／巴士轉BTS或MRT方案（獨立一欄）；③ BTS 空鐵／MRT 地鐵；④ 計程車／Grab／Bolt',
       originPlaceholder: '出發地（貼上飯店英文或泰文確切地址）',
       destPlaceholder: '目的地（例：Impact Arena、暹羅百麗宮）'
     }
@@ -599,23 +595,23 @@
       geoPromptBlock = `\n【確切地址點對點實測定位】\n${lines.join('\n')}\n`;
     }
 
-    const prompt = `你是一位精通${meta.country}（${city}及跨縣市）公車路線號碼、站牌位置、韓國舊地番轉道路名地址、地鐵／捷運時刻表（含首末班車與平均班距）以及計程車費率表的交通規劃師。
+    const prompt = `你是一位精通${meta.country}（${city}及跨縣市）公車路線號碼、路邊公車站牌（정류장）位置、韓國舊地番轉道路名地址、地鐵／捷運時刻表以及計程車費率表的交通規劃師。
 請針對「出發時間：${whenText}（當地時間）」，規劃從「${origin}」到「${dest}」（所在城市／地區：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的交通方案。
 ${geoPromptBlock}
 核心要求（必讀，請嚴格執行）：
-1. **【全部免轉乘直達快線全列，但時間只算最快快線】**：
-  - 第一項方案必須是「**免轉乘直達快線公車（一車直達）**」（\`transit_type\`: "bus"，\`is_transfer\`: false）。
-  - 在 \`line_numbers\` 陣列中，**按行車速度由快到慢，把同廊道上所有能從出發地附近「一車免轉乘直達」目的地的全部公車號碼完整列出來**（最快的幹線公車排在陣列第一個，例如首爾 \`["601", "605", "652", "6629", "6712"]\`；台中 \`["300", "301", "302", "303", "304", "309", "310"]\`）。
-  - **【關鍵時間規則】**：第一張卡片的 \`ride_mins\` **必須嚴格以陣列第一個（最快幹線直達公車）的純行車時間計算**（通常僅比開車慢約 6～10 分鐘，絕不可把慢速繞路支線的行車時間平均進去，也絕不可把等車班距灌水進 \`ride_mins\`！）。若後面列的支線車號（如綠巴）行駛較慢，請在 \`headway_info\` 註明「搭支線可能多約 5～8 分鐘」即可。
+1. **【全部一車直達公車全列，但時間只算最快快線】**：
+  - 第一項方案必須是「**一車直達快線公車（無需轉乘）**」（\`transit_type\`: "bus"，\`is_transfer\`: false）。
+  - 在 \`line_numbers\` 陣列中，**按行車速度由快到慢，把同廊道上所有能從出發地附近「一車直達」目的地的全部公車號碼完整列出來**（最快的幹線公車排在陣列第一個，例如首爾 \`["601", "605", "652", "6629", "6712"]\`；台中 \`["300", "301", "302", "303", "304", "309", "310"]\`）。
+  - **【關鍵時間規則】**：第一張卡片的 \`ride_mins\` **必須嚴格以陣列第一個（最快幹線直達公車）的純行車時間計算**（通常僅比開車慢約 6～10 分鐘，絕不可把慢速繞路支線的行車時間平均進去，也絕不可把等車班距灌水進 \`ride_mins\`！）。若後面列的支線車號行駛較慢，請在 \`headway_info\` 註明「搭同向支線約多 5～8 分」即可。
 2. **【需轉乘路線獨立寫在另一欄】**：
-  - 第二項方案必須獨立分開為「**需轉乘公車／公車轉地鐵（備選）**」（\`transit_type\`: "transfer"，\`is_transfer\`: true），在 \`line_numbers\` 標明轉乘組合（例如 \`["7711 → 652", "支線公車 → 5號線"]\`），并在 \`route_detail\` 清楚寫明在哪一站換車、需轉乘 1 次。不要把需轉乘的車號混入第一張直達快線卡片！
+  - 第二項方案必須獨立分開為「**需轉乘公車／公車轉地鐵（備選）**」（\`transit_type\`: "transfer"，\`is_transfer\`: true），在 \`line_numbers\` 標明轉乘組合（例如 \`["7711 → 652", "支線公車 → 5號線"]\`），並在 \`route_detail\` 清楚寫明在哪一站換車、需轉乘 1 次。不要把需轉乘的車號混入第一張直達快線卡片！
 3. **【地鐵、計程車與步行各自獨立成欄】**：
   - 接著依序輸出「地鐵／捷運方案」、「計程車／叫車方案」與「全程步行方案」，共 5 張獨立卡片。
-4. **韓國舊地番（동/번지）與倒序地址處理**：
+4. **【精準公車站牌名稱，避免寫成大車站名】**：
+  - 針對公車方案，\`board_stop\` 與 \`alight_stop\` **必須填寫距離出發地／目的地最近的路邊公車站牌（정류장）實際站名**（例如「신촌오거리.현대백화점」或「신촌역.신촌로터리」），**切勿只填「신촌역」這類大車站名**，以免步行距離誤算成走到遠處地鐵站體！
+  - \`pre_walk_mins\` 請依出發地到該最近路邊公車站牌的真實距離估算（通常為 2～6 分鐘），並保持 \`route_detail\` 內的步行分鐘數與 \`pre_walk_mins\` 完全一致。
+5. **韓國舊地番（동/번지）與倒序地址處理**：
   - 若輸入包含韓國舊地番地址或舊郵遞區號（例如「창천동 501-16 서울 대한민국 120-180」），請直接識別該位置，並在 \`origin_local\` / \`dest_local\` 輸出乾淨、Naver Map 一定搜得到的**純韓文現代道路名地址（도로명주소）或標準地標名**（例如「서울 서대문구 창천동 501-16」，絕對不要保留「대한민국」或「120-180」舊郵遞區號）。
-5. **前段步行＋乘車＋後段步行三段拆解**：
-  - 填寫 \`board_stop\`（上車站牌／地鐵站純當地語言名稱，韓國填純韓文）與 \`alight_stop\`（下車站牌／地鐵站純當地語言名稱，韓國填純韓文）。
-  - 填寫 \`pre_walk_mins\`（從出發地走到上車站的分鐘數）、\`ride_mins\`（純搭車分鐘數）、\`post_walk_mins\`（下車走到目的地的分鐘數）。
 
 請嚴格只輸出合法 JSON 物件（不要加任何前後說明文字）：
 {
@@ -624,7 +620,7 @@ ${geoPromptBlock}
   "dest_local": "目的地的乾淨當地標準道路名地址或地標名",
   "options": [
     {
-      "mode": "免轉乘直達快線公車（一車直達）",
+      "mode": "一車直達快線公車（無需轉乘）",
       "transit_type": "bus",
       "is_transfer": false,
       "line_numbers": ["601", "605", "652", "6629"],
@@ -633,18 +629,18 @@ ${geoPromptBlock}
       "op_note": "正常營運中",
       "headway_info": "時間以首班最快快線估算（搭同向支線約多 5～8 分）｜多線聯合班距約 3～6 分鐘｜末班車 23:45",
       "nav_mode": "transit",
-      "board_stop": "上車站名（純當地語言）",
-      "alight_stop": "下車站名（純當地語言）",
-      "pre_walk_mins": 5,
-      "ride_mins": 26,
+      "board_stop": "最近路邊公車站牌名（純當地語言）",
+      "alight_stop": "最近下車站牌名（純當地語言）",
+      "pre_walk_mins": 4,
+      "ride_mins": 25,
       "post_walk_mins": 5,
-      "duration_text": "約 36 分鐘",
-      "distance_km": 11.8,
+      "duration_text": "約 34 分鐘",
+      "distance_km": 10.2,
       "cost_min": 1500,
       "cost_max": 1500,
       "is_per_vehicle": false,
       "fare_basis": "依官方票價推算",
-      "route_detail": "1) 從出發地步行約 5 分鐘至【上車站】；2) 優先搭乘首班最快直達快線（或任一上述一車直達車號），於【下車站】下車；3) 下車後步行約 5 分鐘抵達目的地。"
+      "route_detail": "1) 從出發地步行約 4 分鐘至【最近路邊公車站牌】；2) 優先搭乘首班最快直達快線（或任一上述一車直達車號），於【最近下車站牌】下車；3) 下車後步行約 5 分鐘抵達目的地。"
     },
     {
       "mode": "需轉乘公車／公車轉地鐵（備選）",
@@ -662,7 +658,7 @@ ${geoPromptBlock}
       "ride_mins": 35,
       "post_walk_mins": 5,
       "duration_text": "約 44 分鐘",
-      "distance_km": 12.2,
+      "distance_km": 10.6,
       "cost_min": 1500,
       "cost_max": 1600,
       "is_per_vehicle": false,
@@ -672,7 +668,7 @@ ${geoPromptBlock}
   ]
 }`;
 
-    statusText.textContent = 'AI 正在抓取全部免轉乘直達快線車號（時間鎖定最快快線）...';
+    statusText.textContent = 'AI 正在抓取全部直達快線車號與最近公車站牌...';
 
     const startIdx = geminiKeyIdx++;
     let lastErr = '所有模型皆無法回應';
@@ -740,10 +736,12 @@ ${geoPromptBlock}
           if (Array.isArray(parsed.options)) {
             for (const opt of parsed.options) {
               if (opt.nav_mode === 'transit') {
+                const isBusOption = opt.transit_type === 'bus' || /公車|巴士/.test(opt.mode || '');
+                const maxLegLimitMins = isBusOption ? 8 : 18;
                 if (gStart && opt.board_stop) {
                   const geoBoard = await getStopGeo(opt.board_stop);
                   const leg1 = await getWalkLegMetrics(gStart, geoBoard);
-                  if (leg1 && leg1.mins <= 25) {
+                  if (leg1 && leg1.mins <= maxLegLimitMins) {
                     opt.pre_walk_mins = leg1.mins;
                     opt.pre_walk_meters = leg1.meters;
                   }
@@ -751,7 +749,7 @@ ${geoPromptBlock}
                 if (gEnd && opt.alight_stop) {
                   const geoAlight = await getStopGeo(opt.alight_stop);
                   const leg2 = await getWalkLegMetrics(geoAlight, gEnd);
-                  if (leg2 && leg2.mins <= 25) {
+                  if (leg2 && leg2.mins <= maxLegLimitMins) {
                     opt.post_walk_mins = leg2.mins;
                     opt.post_walk_meters = leg2.meters;
                   }
@@ -942,7 +940,7 @@ ${geoPromptBlock}
       const minC = Number(opt.cost_min) || 0;
       const maxC = Number(opt.cost_max) || minC;
       const isWalk = opt.nav_mode === 'walking';
-      const isTransfer = opt.is_transfer === true || opt.transit_type === 'transfer' || /轉乘/.test(opt.mode || '');
+      const isTransfer = opt.is_transfer === true || opt.transit_type === 'transfer';
       const twdText = formatTwdRange(minC, maxC, curr);
       const foreignText = formatForeignRange(minC, maxC, curr);
       const unitNote = isWalk ? '步行移動' : (opt.is_per_vehicle ? '整車總車資（多人可分攤）' : '單人票價');
@@ -995,7 +993,7 @@ ${geoPromptBlock}
         const preText = typeof opt.pre_walk_mins === 'number' ? `約 ${opt.pre_walk_mins} 分鐘${preDist}` : '-';
         const rideText = typeof opt.ride_mins === 'number' ? `約 ${opt.ride_mins} 分鐘` : '-';
         const postText = typeof opt.post_walk_mins === 'number' ? `約 ${opt.post_walk_mins} 分鐘${postDist}` : '-';
-        const rideSubText = isTransfer ? '含換車轉乘' : '最快直達快線行駛';
+        const rideSubText = isTransfer ? '含換車轉乘' : '一車直達行駛';
         walkLegsHtml = `
           <div class="walk-legs-box">
             <div class="walk-leg">
