@@ -40,11 +40,15 @@
     .btn-calc { width: 100%; background: linear-gradient(135deg, #38bdf8, #a855f7); color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
     .btn-calc:disabled { opacity: 0.45; cursor: not-allowed; }
     .overview-box { background: #162032; border-left: 4px solid var(--accent); padding: 11px 13px; border-radius: 10px; font-size: 13px; line-height: 1.55; color: #e2e8f0; display: none; }
+    .geo-status-row { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+    .geo-pill { background: #0f172a; border: 1px solid #334155; padding: 3px 8px; border-radius: 6px; color: #94a3b8; }
+    .geo-pill.ok { border-color: #059669; color: #6ee7b7; }
     .local-copy-row { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #0f172a; padding: 7px 10px; border-radius: 8px; font-size: 12px; color: #cbd5e1; }
     .copy-mini-btn { background: #334155; color: #f8fafc; border: none; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
     #resultList { display: flex; flex-direction: column; gap: 12px; }
     .mode-card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
     .mode-card.best { border-color: var(--emerald); }
+    .mode-card.walk-card { border-color: #38bdf8; }
     .mode-card.unavailable { opacity: 0.62; border-color: #7f1d1d; background: #181c28; }
     .mode-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
     .mode-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -59,7 +63,13 @@
     .metric-label { font-size: 11px; color: var(--sub); }
     .metric-val { font-size: 17px; font-weight: 800; color: var(--accent); margin-top: 2px; }
     .metric-val.cost { color: var(--amber); }
+    .metric-val.free { color: #34d399; }
     .metric-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+    .walk-legs-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #0b1324; border: 1px solid #293854; border-radius: 10px; padding: 8px; }
+    .walk-leg { background: #142038; border-radius: 7px; padding: 6px 8px; text-align: center; }
+    .walk-leg-title { font-size: 11px; color: #94a3b8; }
+    .walk-leg-val { font-size: 13px; font-weight: 800; color: #38bdf8; margin-top: 2px; }
+    .walk-leg-sub { font-size: 10px; color: #cbd5e1; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mode-steps { font-size: 13px; color: #cbd5e1; line-height: 1.55; background: #0f172a; padding: 10px 12px; border-radius: 10px; }
     .fare-basis { font-size: 11px; color: #94a3b8; }
     .map-link-row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -95,7 +105,7 @@
 </header>
 
 <div id="status">
-  <span id="statusText">免綁卡｜已啟用輕量推理核對末班車與深夜加成費率</span>
+  <span id="statusText">免綁卡｜顯示「上車前步行 ＋ 乘車 ＋ 下車後步行」三段精準時間</span>
   <span id="fxTimeText" style="color:#94a3b8;"></span>
 </div>
 
@@ -116,21 +126,22 @@
 
     <div class="point-row">
       <span class="point-badge badge-start">起</span>
-      <input type="text" id="originInput" placeholder="出發地（例：台中火車站、國立中興大學、台北車站）">
+      <input type="text" id="originInput" placeholder="出發地（貼上飯店確切地址或地標）">
     </div>
     <div class="point-row">
       <span class="point-badge badge-end">終</span>
-      <input type="text" id="destInput" placeholder="目的地（例：高鐵台中站、桃園機場第一航廈、KBS Arena）">
+      <input type="text" id="destInput" placeholder="目的地（例如：KBS Arena 或確切門牌地址）">
       <button type="button" class="swap-btn" id="swapBtn" title="起終點互換">⇅</button>
     </div>
-    <button type="button" class="btn-calc" id="calcBtn">估算交通方式、時間與花費</button>
+    <button type="button" class="btn-calc" id="calcBtn">估算交通方式、前後步行時間與花費</button>
   </div>
 
   <div class="overview-box" id="overviewBox"></div>
 
   <div id="resultList">
     <div class="empty-box">
-      設定<b>出發日期與時間</b>後輸入起訖點，AI 會先在內部推理核對該時段<b>地鐵／高鐵／公車是否已過末班車</b>，並將計程車深夜加成（如韓國 22:00 後夜間加成）計入台幣預估花費。
+      貼上<b>飯店確切地址</b>與<b>目的地（如 KBS Arena）</b>，系統會自動拆解：<br>
+      <b>① 飯店走到地鐵／公車站要幾分鐘</b> → <b>② 搭車幾分鐘</b> → <b>③ 下車後走到目的地還要幾分鐘</b>，並提供全程步行與計程車費用比較。
     </div>
   </div>
 </main>
@@ -165,39 +176,39 @@
   const COUNTRY_META = {
     TWD: {
       country: '台灣',
+      countryCode: 'tw',
       defaultCity: '台中',
       decimals: 0,
-      taxiApp: 'Uber / 55688 / LINE GO',
-      modesHint: '高鐵、台鐵、捷運／市區公車／客運（含統聯／國光夜間班次）、計程車／Uber',
-      originPlaceholder: '出發地（例：台中火車站、國立中興大學、台北車站）',
-      destPlaceholder: '目的地（例：高鐵台中站、桃園機場第一航廈、高雄巨蛋）'
+      modesHint: '捷運／台鐵／高鐵、市區公車／客運、計程車／Uber',
+      originPlaceholder: '出發地（例：台中市大里區國光路二段500號）',
+      destPlaceholder: '目的地（例：高鐵台中站、台中洲際棒球場）'
     },
     KRW: {
       country: '韓國',
+      countryCode: 'kr',
       defaultCity: '首爾',
       decimals: 2,
-      taxiApp: 'Kakao T / Uber',
-      modesHint: '地鐵／機場快線 AREX、機場巴士／深夜巴士（N字頭貓頭鷹巴士）、計程車／Kakao T',
-      originPlaceholder: '出發地（例：仁川機場第一航廈、弘大入口站）',
-      destPlaceholder: '目的地（例：KBS Arena、明洞站）'
+      modesHint: '地鐵（如 5號線鉢山站／9號線加陽站轉乘）、市區公車／幹線巴士、計程車／Kakao T',
+      originPlaceholder: '出發地（貼上飯店韓文或英文確切地址）',
+      destPlaceholder: '目的地（例：KBS Arena、或貼上韓文地址）'
     },
     JPY: {
       country: '日本',
+      countryCode: 'jp',
       defaultCity: '東京',
       decimals: 3,
-      taxiApp: 'GO / Uber',
-      modesHint: 'JR／地鐵／機場特快、利木津巴士／深夜巴士、計程車／GO',
-      originPlaceholder: '出發地（例：成田機場、新宿站）',
-      destPlaceholder: '目的地（例：渋谷站、東京巨蛋）'
+      modesHint: 'JR／地鐵、市區公車／巴士、計程車／GO',
+      originPlaceholder: '出發地（貼上飯店日文或英文確切地址）',
+      destPlaceholder: '目的地（例：東京巨蛋、渋谷站）'
     },
     THB: {
       country: '泰國',
+      countryCode: 'th',
       defaultCity: '曼谷',
       decimals: 4,
-      taxiApp: 'Grab / Bolt',
-      modesHint: 'BTS 空鐵／MRT 地鐵／機場快線、公車／夜間小巴、計程車／Grab／Bolt',
-      originPlaceholder: '出發地（例：素萬那普機場、Asok 站）',
-      destPlaceholder: '目的地（例：暹羅百麗宮、鄭王廟）'
+      modesHint: 'BTS 空鐵／MRT 地鐵、市區公車、計程車／Grab／Bolt',
+      originPlaceholder: '出發地（貼上飯店英文或泰文確切地址）',
+      destPlaceholder: '目的地（例：Impact Arena、暹羅百麗宮）'
     }
   };
 
@@ -370,6 +381,126 @@
   syncUiForCurrency(activeCurrency, true);
   loadTwdRates(false);
 
+  function cleanAddressForGeocode(raw) {
+    return raw
+      .replace(/\(.*?\)|（.*?）/g, ' ')
+      .replace(/\d+樓|\d+F|\d+층|\d+階|B\d+|地下\d+樓|\d+室|\d+호/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  async function geocodeExactAddress(rawAddress, city, countryCode) {
+    const cleaned = cleanAddressForGeocode(rawAddress);
+    if (!cleaned) return null;
+    const fullQuery = cleaned.includes(city) ? cleaned : `${city} ${cleaned}`;
+    const streetOnly = fullQuery.replace(/\d+[-－之]?\d*號.*$/, '').replace(/\d+[-－]\d+$/, '').trim();
+
+    async function queryNominatim(q) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3200);
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${countryCode}&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { signal: ctrl.signal, headers: { 'Accept-Language': 'zh-TW,ko,ja,en' } });
+        clearTimeout(t);
+        const arr = await res.json();
+        if (Array.isArray(arr) && arr[0]) {
+          return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), display: arr[0].display_name };
+        }
+      } catch (e) { clearTimeout(t); }
+      return null;
+    }
+
+    async function queryPhoton(q) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3200);
+      try {
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1`;
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(t);
+        const data = await res.json();
+        const feat = data?.features?.[0];
+        if (feat?.geometry?.coordinates) {
+          const [lon, lat] = feat.geometry.coordinates;
+          const props = feat.properties || {};
+          const label = [props.country, props.city, props.district, props.street, props.housenumber, props.name].filter(Boolean).join(' ');
+          return { lat, lon, display: label || q };
+        }
+      } catch (e) { clearTimeout(t); }
+      return null;
+    }
+
+    const [nomFull, phoFull] = await Promise.all([queryNominatim(fullQuery), queryPhoton(fullQuery)]);
+    if (nomFull) return nomFull;
+    if (phoFull) return phoFull;
+    if (streetOnly && streetOnly !== fullQuery) {
+      const nomStreet = await queryNominatim(streetOnly);
+      if (nomStreet) return nomStreet;
+    }
+    return null;
+  }
+
+  // OSRM 單段步行距離與分鐘數實測（4.5 km/h 真實步行速率）
+  async function getWalkLegMetrics(geoA, geoB) {
+    if (!geoA || !geoB) return null;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 3000);
+    try {
+      const url = `https://router.project-osrm.org/route/v1/foot/${geoA.lon},${geoA.lat};${geoB.lon},${geoB.lat}?overview=false`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(t);
+      const data = await res.json();
+      const route = data?.routes?.[0];
+      if (route) {
+        const meters = Math.round(route.distance);
+        const km = meters / 1000;
+        const mins = Math.max(1, Math.round((km / 4.5) * 60));
+        return { meters, km: Number(km.toFixed(1)), mins };
+      }
+    } catch (e) { clearTimeout(t); }
+    return null;
+  }
+
+  async function getRealRoadMetrics(geoA, geoB) {
+    if (!geoA || !geoB) return null;
+
+    async function fetchDrive() {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3200);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${geoA.lon},${geoA.lat};${geoB.lon},${geoB.lat}?overview=false`;
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(t);
+        const data = await res.json();
+        const route = data?.routes?.[0];
+        if (route) {
+          return { km: route.distance / 1000, minutes: Math.round(route.duration / 60) };
+        }
+      } catch (e) { clearTimeout(t); }
+      return null;
+    }
+
+    const [drive, walk] = await Promise.all([fetchDrive(), getWalkLegMetrics(geoA, geoB)]);
+    if (!drive && !walk) return null;
+
+    const walkKm = walk ? walk.km : Number((drive.km * 0.95).toFixed(1));
+    const walkMins = walk ? walk.mins : Math.max(1, Math.round((walkKm / 4.5) * 60));
+
+    return {
+      driveKm: drive ? Number(drive.km.toFixed(1)) : walkKm,
+      driveMins: drive ? Math.max(1, drive.minutes) : Math.max(1, Math.round(walkKm * 2.2)),
+      walkKm,
+      walkMins
+    };
+  }
+
+  function formatDurationMinutes(mins) {
+    if (!mins || mins <= 0) return '-';
+    if (mins < 60) return `約 ${mins} 分鐘`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `約 ${h} 小時 ${m} 分鐘` : `約 ${h} 小時`;
+  }
+
   async function getAllGeminiModels(key) {
     if (cachedGeminiModels && cachedGeminiModels.length) return cachedGeminiModels;
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
@@ -390,6 +521,16 @@
     return cachedGeminiModels;
   }
 
+  function extractJsonObject(raw) {
+    const stripped = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    const first = stripped.indexOf('{');
+    const last = stripped.lastIndexOf('}');
+    if (first !== -1 && last !== -1 && last > first) {
+      return JSON.parse(stripped.slice(first, last + 1));
+    }
+    return JSON.parse(stripped);
+  }
+
   calcBtn.onclick = async () => {
     const keys = getGeminiKeys();
     if (!keys.length) return alert('請先在上方貼上 Gemini Key (AIza...)！');
@@ -403,42 +544,70 @@
     if (!origin || !dest) return alert('請輸入出發地與目的地！');
 
     const meta = COUNTRY_META[activeCurrency];
-    const prompt = `你是一位精通${meta.country}（${city}及跨縣市）大眾運輸時刻表（含首末班車與平日/假日差異）以及計程車日夜間費率表的旅遊交通規劃師。
-請針對「出發時間：${whenText}（當地時間）」，規劃從「${origin}」到「${dest}」（主要城市／地區：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的 3 到 4 種主要交通方式（例如：${meta.modesHint}；若為深夜時段，請主動把深夜巴士或計程車列入比較）。
-請嚴格只輸出合法 JSON 物件（不要用 \`\`\`json 包裹，不要加任何前後說明）：
+    calcBtn.disabled = true;
+    statusText.textContent = '正在定位起訖地址與實測道路距離...';
+
+    const [geoStart, geoEnd] = await Promise.all([
+      geocodeExactAddress(origin, city, meta.countryCode),
+      geocodeExactAddress(dest, city, meta.countryCode)
+    ]);
+    const roadMetrics = await getRealRoadMetrics(geoStart, geoEnd);
+
+    let geoPromptBlock = '';
+    if (geoStart || geoEnd || roadMetrics) {
+      const lines = [];
+      if (geoStart) lines.push(`- 出發地座標：(${geoStart.lat.toFixed(5)}, ${geoStart.lon.toFixed(5)})，位置：${geoStart.display}`);
+      if (geoEnd) lines.push(`- 目的地座標：(${geoEnd.lat.toFixed(5)}, ${geoEnd.lon.toFixed(5)})，位置：${geoEnd.display}`);
+      if (roadMetrics) {
+        lines.push(`- 【點對點實測路網數據】道路行車距離：${roadMetrics.driveKm} km（開車約 ${roadMetrics.driveMins} 分鐘）；全程直接步行距離：${roadMetrics.walkKm} km（步行約 ${roadMetrics.walkMins} 分鐘）。`);
+      }
+      geoPromptBlock = `\n【確切地址點對點實測定位】\n${lines.join('\n')}\n`;
+    }
+
+    const prompt = `你是一位精通${meta.country}（${city}及跨縣市）道路路網、公車站牌、地鐵／軌道交通與計程車跳表費率表的旅遊交通規劃師。
+請針對「出發時間：${whenText}（當地時間）」，規劃從「${origin}」到「${dest}」（所在城市／地區：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的交通方案（包含：${meta.modesHint}，以及全程步行）。
+${geoPromptBlock}
+核心要求（必讀）：
+1. 對於「公車」與「地鐵／軌道」方案，使用者特別想知道**「從出發地（例如飯店）走到上車站牌／地鐵入口要走幾分鐘」**以及**「從下車站牌／地鐵出口走到目的地（例如 KBS Arena）還要走幾分鐘」**！
+   - 請務必為每個大眾運輸方案填入：
+     * \`board_stop\`：精準的當地語言上車站名或公車站牌名（韓國請填純韓文站名，例如「홍대입구역」或「합정역」，不要加英文中文括號）。
+     * \`alight_stop\`：精準的當地語言下車站名或公車站牌名（例如前往 KBS Arena 若搭地鐵 5 號線常在「발산역」5號出口步行約 10～12 分鐘，或搭 9 號線在「가양역」步行約 13 分鐘，或搭公車在「강서구청.한국가스공사」站下車步行約 3 分鐘，請依實際出發方向選最順的站名）。
+     * \`pre_walk_mins\`：從出發地走到 \`board_stop\` 的預估步行分鐘數（純數字）。
+     * \`ride_mins\`：搭車（含車內轉乘）的純乘車分鐘數（純數字）。
+     * \`post_walk_mins\`：從 \`alight_stop\` 下車後走到目的地的預估步行分鐘數（純數字）。
+   - \`duration_text\` 總時間必須等於 \`pre_walk_mins + ride_mins + post_walk_mins\`。
+2. 計程車／叫車與全程步行方案為門到門直達，\`pre_walk_mins\`、\`ride_mins\`、\`post_walk_mins\` 可填 null。
+3. 務必包含一項全程步行方案（\`nav_mode\`: "walking"，\`cost_min\`: 0，\`cost_max\`: 0）。
+
+請嚴格只輸出合法 JSON 物件（不要加任何前後說明文字）：
 {
-  "overview": "一句話總結兩地距離、在「${whenText}」這個時間點的營運狀況提醒（例如是否已過地鐵/高鐵末班車或需算夜間加成），以及最推薦方案",
-  "origin_local": "出發地的精準當地標準地名或站名（台灣填繁體中文標準站名/地標名；韓國務必填純韓文站名或地標名，不要加英文或中文括號）",
-  "dest_local": "目的地的精準當地標準地名或站名（台灣填繁體中文標準站名/地標名；韓國務必填純韓文站名或地標名，不要加英文或中文括號）",
+  "overview": "一句話總結「${origin}」到「${dest}」實際距離、在「${whenText}」的末班車或夜間加成提醒，以及最推薦方案",
+  "origin_local": "出發地的乾淨當地標準門牌地址（台灣填繁體中文地址；韓國填純韓文道路名地址，不要加括號）",
+  "dest_local": "目的地的乾淨當地標準門牌地址（台灣填繁體中文地址；韓國填純韓文地名或韓文道路名地址，不要加括號）",
   "options": [
     {
-      "mode": "具體交通工具名稱（如：地鐵／機場快線／深夜巴士／計程車）",
-      "badge": "推薦標籤（如：深夜首選、最省錢，若已停駛可留空字串）",
+      "mode": "地鐵（5號線）／公車／計程車／全程步行",
+      "badge": "推薦標籤（如：最省錢、少走路首選、深夜首選，停駛則留空）",
       "op_status": "open 或 warn 或 closed",
-      "op_note": "簡短營運狀態說明（例如：正常營運至 23:50、末班車約 23:25 務必趕上、該時段已收班停駛、24小時營運含夜間加成）",
-      "nav_mode": "transit",
-      "duration_text": "約 45 分鐘",
-      "distance_km": 18.5,
-      "cost_min": 4450,
-      "cost_max": 4800,
+      "op_note": "簡短營運狀態（如：正常營運中、末班車注意、已收班停駛、24小時直達）",
+      "nav_mode": "transit 或 driving 或 walking",
+      "board_stop": "上車站名（純當地語言，門到門直達填空字串）",
+      "alight_stop": "下車站名（純當地語言，門到門直達填空字串）",
+      "pre_walk_mins": 6,
+      "ride_mins": 25,
+      "post_walk_mins": 11,
+      "duration_text": "約 42 分鐘",
+      "distance_km": 12.4,
+      "cost_min": 1500,
+      "cost_max": 1600,
       "is_per_vehicle": false,
-      "fare_basis": "依官方票價區間或起跳＋里程跳表費率推算（若出發時間落在深夜加成時段，務必把夜間加成算進 cost_min 與 cost_max 並在此註明）",
-      "route_detail": "說明搭乘路線、車次／線別、轉乘站名與步行時間（若已收班則說明首班車時間與替代建議）"
+      "fare_basis": "依官方票價或起跳＋里程跳表費率推算（含夜間加成說明）",
+      "route_detail": "清楚寫出：1) 從出發地步行約 X 分鐘至【上車站】；2) 搭乘路線與轉乘細節（約 Y 分鐘）；3) 於【下車站】幾號出口下車後步行約 Z 分鐘抵達目的地。"
     }
   ]
-}
-規則：
-1. op_status 判斷標準（極重要，請先在內部推理逐步核對出發時間「${whenText}」與各段轉乘的末班車時刻表）：
-   - "open"：該時間點正常發車營運中（如日間大眾運輸、深夜貓頭鷹巴士、24小時計程車）。
-   - "warn"：距離末班車僅剩約 30 分鐘內、班距極長，或轉乘線可能趕不上末班車。
-   - "closed"：該時間點（如凌晨 00:30～05:00 地鐵／高鐵／一般市區公車）已經收班停駛、無法搭乘。
-2. cost_min 與 cost_max 必須是純數字（當地幣別 ${activeCurrency} 單趟車資區間；若固定票價則兩者填相同數字）。
-3. 計程車夜間加成規則：韓國首爾一般計程車 22:00～04:00 夜間加成（23:00～02:00 為 40%，其餘時段 20%）、日本 22:00～05:00 加成 20%、台灣 23:00～06:00 每趟加收 20 元。若出發時間落在上述時段，請先算好加成金額再填入 cost_min 與 cost_max。
-4. 若該交通工具是以「整台車計費」（如計程車、Uber、55688、Grab、Kakao T），is_per_vehicle 填 true；若是「按人頭買票」，is_per_vehicle 填 false。
-5. nav_mode 僅能填 transit、driving 或 walking。`;
+}`;
 
-    calcBtn.disabled = true;
-    statusText.textContent = `AI 正在推理核對「${whenText}」末班車與跳表費率...`;
+    statusText.textContent = 'AI 正在規劃路線與前後段步行時間...';
 
     const startIdx = geminiKeyIdx++;
     let lastErr = '所有模型皆無法回應';
@@ -461,7 +630,7 @@
             generationConfig: { temperature: 0.15, responseMimeType: 'application/json' }
           };
           if (/2\.5|3\./.test(model)) {
-            payload.generationConfig.thinkingConfig = { thinkingBudget: 1024 };
+            payload.generationConfig.thinkingConfig = { thinkingBudget: 2048 };
           }
 
           const res = await fetch(url, {
@@ -476,10 +645,80 @@
           }
 
           const rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-          const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
-          const parsed = JSON.parse(cleaned);
+          if (!rawText) {
+            lastErr = `${model} 回傳空白內容`;
+            continue;
+          }
+          const parsed = extractJsonObject(rawText);
 
+          // 針對大眾運輸方案，若前後站牌能定位到座標，直接用 OSRM 路網實測校準「上車前步行」與「下車後步行」
           if (Array.isArray(parsed.options)) {
+            statusText.textContent = '正在用路網實測上車前與下車後步行距離...';
+            const stopGeoCache = {};
+            async function getCachedStopGeo(stopName) {
+              const s = (stopName || '').trim();
+              if (!s) return null;
+              if (s in stopGeoCache) return stopGeoCache[s];
+              const g = await geocodeExactAddress(s, city, meta.countryCode);
+              stopGeoCache[s] = g;
+              return g;
+            }
+
+            let hasWalk = false;
+            await Promise.all(parsed.options.map(async opt => {
+              if (opt.nav_mode === 'walking' || /全程步行|步行（/.test(opt.mode || '')) {
+                hasWalk = true;
+                opt.nav_mode = 'walking';
+                opt.cost_min = 0;
+                opt.cost_max = 0;
+                if (roadMetrics) {
+                  opt.distance_km = roadMetrics.walkKm;
+                  opt.duration_text = formatDurationMinutes(roadMetrics.walkMins);
+                }
+                return;
+              }
+
+              if (opt.nav_mode === 'transit') {
+                if (geoStart && opt.board_stop) {
+                  const gBoard = await getCachedStopGeo(opt.board_stop);
+                  const leg1 = await getWalkLegMetrics(geoStart, gBoard);
+                  if (leg1 && leg1.mins <= 45) {
+                    opt.pre_walk_mins = leg1.mins;
+                    opt.pre_walk_meters = leg1.meters;
+                  }
+                }
+                if (geoEnd && opt.alight_stop) {
+                  const gAlight = await getCachedStopGeo(opt.alight_stop);
+                  const leg2 = await getWalkLegMetrics(gAlight, geoEnd);
+                  if (leg2 && leg2.mins <= 45) {
+                    opt.post_walk_mins = leg2.mins;
+                    opt.post_walk_meters = leg2.meters;
+                  }
+                }
+                if (typeof opt.pre_walk_mins === 'number' && typeof opt.ride_mins === 'number' && typeof opt.post_walk_mins === 'number') {
+                  const totalMins = opt.pre_walk_mins + opt.ride_mins + opt.post_walk_mins;
+                  opt.duration_text = formatDurationMinutes(totalMins);
+                }
+              }
+            }));
+
+            if (!hasWalk && roadMetrics) {
+              parsed.options.push({
+                mode: '全程步行（確切地址直達）',
+                badge: roadMetrics.walkMins <= 25 ? '短距離推薦' : '免車資',
+                op_status: 'open',
+                op_note: '隨時可出發',
+                nav_mode: 'walking',
+                duration_text: formatDurationMinutes(roadMetrics.walkMins),
+                distance_km: roadMetrics.walkKm,
+                cost_min: 0,
+                cost_max: 0,
+                is_per_vehicle: false,
+                fare_basis: `依實測步行距離 ${roadMetrics.walkKm} km、一般步行時速 4.5 km/h 估算`,
+                route_detail: `從「${origin}」沿市區人行道路網直接步行前往「${dest}」，全段約 ${roadMetrics.walkKm} 公里。`
+              });
+            }
+
             parsed.options.sort((a, b) => (a.op_status === 'closed' ? 1 : 0) - (b.op_status === 'closed' ? 1 : 0));
           }
 
@@ -489,10 +728,13 @@
             origin,
             dest,
             city,
-            whenText
+            whenText,
+            geoStart,
+            geoEnd,
+            roadMetrics
           };
           renderRouteCards(lastResultData);
-          statusText.textContent = `規劃完成（出發：${whenText}，使用 ${model}）`;
+          statusText.textContent = `規劃完成（含前後段步行時間，使用 ${model}）`;
           calcBtn.disabled = false;
           return;
         } catch (err) {
@@ -507,6 +749,7 @@
   };
 
   function formatTwdRange(minForeign, maxForeign, curr) {
+    if (minForeign === 0 && maxForeign === 0) return 'NT$ 0（免費步行）';
     const rate = getEffectiveRate(curr);
     if (!rate) return '';
     const minTwd = Math.round(minForeign / rate);
@@ -518,6 +761,7 @@
   }
 
   function formatForeignRange(minForeign, maxForeign, curr) {
+    if (minForeign === 0 && maxForeign === 0) return '無需車資';
     if (curr === 'TWD') return '新台幣本地計價';
     if (minForeign === maxForeign) return `${minForeign.toLocaleString()} ${curr}`;
     return `${minForeign.toLocaleString()} ～ ${maxForeign.toLocaleString()} ${curr}`;
@@ -533,7 +777,7 @@
       const url = `https://m.map.naver.com/route.nhn?menu=route&sname=${encodeURIComponent(localStart)}&ename=${encodeURIComponent(localEnd)}&pathType=${pathType}&showMap=true`;
       return {
         url,
-        label: '🟢 開啟 Naver Map 路線與官方票價',
+        label: navMode === 'walking' ? '🟢 開啟 Naver Map 步行導航' : '🟢 開啟 Naver Map 路線與官方票價',
         isNaver: true
       };
     }
@@ -542,9 +786,14 @@
     const qOrigin = encodeURIComponent(`${prefix}${localStart}`);
     const qDest = encodeURIComponent(`${prefix}${localEnd}`);
     const tMode = navMode === 'driving' ? 'driving' : (navMode === 'walking' ? 'walking' : 'transit');
+    const labelMap = {
+      walking: '🚶 開啟 Google Maps 步行導航',
+      driving: '🚕 開啟 Google Maps 開車路線',
+      transit: '🗺️ 開啟 Google Maps 大眾運輸路線'
+    };
     return {
       url: `https://www.google.com/maps/dir/?api=1&origin=${qOrigin}&destination=${qDest}&travelmode=${tMode}`,
-      label: '🗺️ 開啟 Google Maps 查看實際班次與路線',
+      label: labelMap[tMode] || '🗺️ 開啟 Google Maps 路線',
       isNaver: false
     };
   }
@@ -554,20 +803,32 @@
     const localStart = data.origin_local || data.origin;
     const localEnd = data.dest_local || data.dest;
 
+    const geoPills = [];
+    if (data.geoStart) {
+      geoPills.push(`<span class="geo-pill ok">📍 起點已定位（${data.geoStart.lat.toFixed(4)}, ${data.geoStart.lon.toFixed(4)}）</span>`);
+    }
+    if (data.geoEnd) {
+      geoPills.push(`<span class="geo-pill ok">🏁 終點已定位（${data.geoEnd.lat.toFixed(4)}, ${data.geoEnd.lon.toFixed(4)}）</span>`);
+    }
+    if (data.roadMetrics) {
+      geoPills.push(`<span class="geo-pill ok">🛣️ 道路 ${data.roadMetrics.driveKm} km｜全程步行 ${formatDurationMinutes(data.roadMetrics.walkMins)}</span>`);
+    }
+
     if (data.overview) {
       overviewBox.style.display = 'block';
       overviewBox.innerHTML = `
-        <div><b>💡 路線總覽（${escapeHtml(data.whenText || '')}）：</b>${escapeHtml(data.overview)}</div>
+        <div><b>💡 點對點總覽（${escapeHtml(data.whenText || '')}）：</b>${escapeHtml(data.overview)}</div>
+        ${geoPills.length ? `<div class="geo-status-row">${geoPills.join('')}</div>` : ''}
         <div class="local-copy-row">
-          <span>標準地名：<b>${escapeHtml(localStart)}</b> → <b>${escapeHtml(localEnd)}</b></span>
+          <span>標準門牌／地名：<b>${escapeHtml(localStart)}</b> → <b>${escapeHtml(localEnd)}</b></span>
           <div style="display:flex;gap:6px;">
             <button type="button" class="copy-mini-btn" id="copyStartBtn">複製起點</button>
             <button type="button" class="copy-mini-btn" id="copyEndBtn">複製終點</button>
           </div>
         </div>
       `;
-      document.getElementById('copyStartBtn').onclick = () => copyText(localStart, '起點地名');
-      document.getElementById('copyEndBtn').onclick = () => copyText(localEnd, '終點地名');
+      document.getElementById('copyStartBtn').onclick = () => copyText(localStart, '起點地址');
+      document.getElementById('copyEndBtn').onclick = () => copyText(localEnd, '終點地址');
     } else {
       overviewBox.style.display = 'none';
     }
@@ -577,9 +838,10 @@
     options.forEach((opt, idx) => {
       const minC = Number(opt.cost_min) || 0;
       const maxC = Number(opt.cost_max) || minC;
+      const isWalk = opt.nav_mode === 'walking';
       const twdText = formatTwdRange(minC, maxC, curr);
       const foreignText = formatForeignRange(minC, maxC, curr);
-      const unitNote = opt.is_per_vehicle ? '整車總車資（多人可分攤）' : '單人票價';
+      const unitNote = isWalk ? '步行移動' : (opt.is_per_vehicle ? '整車總車資（多人可分攤）' : '單人票價');
       const navInfo = buildMapNavigation(data, opt.nav_mode);
       const distStr = opt.distance_km ? `・約 ${opt.distance_km} km` : '';
 
@@ -589,8 +851,37 @@
       const opPrefix = isClosed ? '🚫 已收班：' : (isWarn ? '⚠️ 末班注意：' : '✅ ');
       const opText = opt.op_note || (isClosed ? '該時段已停駛' : '正常營運');
 
+      // 三段步行＋乘車時間拆解條（適用於地鐵／公車等大眾運輸）
+      let walkLegsHtml = '';
+      if (opt.nav_mode === 'transit' && (typeof opt.pre_walk_mins === 'number' || typeof opt.post_walk_mins === 'number')) {
+        const preDist = opt.pre_walk_meters ? `（${opt.pre_walk_meters}m）` : '';
+        const postDist = opt.post_walk_meters ? `（${opt.post_walk_meters}m）` : '';
+        const preText = typeof opt.pre_walk_mins === 'number' ? `約 ${opt.pre_walk_mins} 分鐘${preDist}` : '-';
+        const rideText = typeof opt.ride_mins === 'number' ? `約 ${opt.ride_mins} 分鐘` : '-';
+        const postText = typeof opt.post_walk_mins === 'number' ? `約 ${opt.post_walk_mins} 分鐘${postDist}` : '-';
+        walkLegsHtml = `
+          <div class="walk-legs-box">
+            <div class="walk-leg">
+              <div class="walk-leg-title">🚶 走到上車站</div>
+              <div class="walk-leg-val">${escapeHtml(preText)}</div>
+              <div class="walk-leg-sub">${escapeHtml(opt.board_stop ? `→ ${opt.board_stop}` : '')}</div>
+            </div>
+            <div class="walk-leg">
+              <div class="walk-leg-title">🚌 搭車時間</div>
+              <div class="walk-leg-val">${escapeHtml(rideText)}</div>
+              <div class="walk-leg-sub">含轉乘等車</div>
+            </div>
+            <div class="walk-leg">
+              <div class="walk-leg-title">🚶 下車後步行</div>
+              <div class="walk-leg-val">${escapeHtml(postText)}</div>
+              <div class="walk-leg-sub">${escapeHtml(opt.alight_stop ? `${opt.alight_stop} →` : '')}</div>
+            </div>
+          </div>
+        `;
+      }
+
       const card = document.createElement('div');
-      card.className = 'mode-card' + (isClosed ? ' unavailable' : (idx === 0 ? ' best' : ''));
+      card.className = 'mode-card' + (isClosed ? ' unavailable' : (isWalk ? ' walk-card' : (idx === 0 ? ' best' : '')));
       card.innerHTML = `
         <div class="mode-top">
           <div class="mode-title-wrap">
@@ -601,17 +892,18 @@
         </div>
         <div class="mode-metrics">
           <div class="metric-pill">
-            <div class="metric-label">預估所需時間${distStr}</div>
+            <div class="metric-label">總計預估時間${distStr}</div>
             <div class="metric-val">${escapeHtml(opt.duration_text || '-')}</div>
           </div>
           <div class="metric-pill">
             <div class="metric-label">預估花費（${unitNote}）</div>
-            <div class="metric-val cost">${escapeHtml(twdText)}</div>
+            <div class="metric-val ${isWalk ? 'free' : 'cost'}">${escapeHtml(twdText)}</div>
             <div class="metric-sub">${escapeHtml(foreignText)}</div>
           </div>
         </div>
+        ${walkLegsHtml}
         <div class="mode-steps">${escapeHtml(opt.route_detail || '')}</div>
-        ${opt.fare_basis ? `<div class="fare-basis">📌 計價依據：${escapeHtml(opt.fare_basis)}</div>` : ''}
+        ${opt.fare_basis ? `<div class="fare-basis">📌 計算依據：${escapeHtml(opt.fare_basis)}</div>` : ''}
         <div class="map-link-row">
           <a class="map-btn ${navInfo.isNaver ? 'naver' : ''}" href="${navInfo.url}" target="_blank" rel="noopener noreferrer">${navInfo.label}</a>
         </div>
