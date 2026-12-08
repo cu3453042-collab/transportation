@@ -46,7 +46,6 @@
     .local-copy-row { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #0f172a; padding: 7px 10px; border-radius: 8px; font-size: 12px; color: #cbd5e1; }
     .copy-mini-btn { background: #334155; color: #f8fafc; border: none; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
     #resultList { display: flex; flex-direction: column; gap: 12px; }
-    .loading-banner { background: #162032; border: 1px dashed #38bdf8; border-radius: 12px; padding: 14px; text-align: center; font-size: 13px; color: #7dd3fc; font-weight: 700; }
     .mode-card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
     .mode-card.best { border-color: var(--emerald); }
     .mode-card.walk-card { border-color: #38bdf8; }
@@ -115,7 +114,7 @@
 </header>
 
 <div id="status">
-  <span id="statusText">免綁卡｜完整輸出公車、地鐵、計程車與步行方案（約 3 秒出結果）</span>
+  <span id="statusText">免綁卡｜零思考延遲，全部交通方式一次同步呈現</span>
   <span id="fxTimeText" style="color:#94a3b8;"></span>
 </div>
 
@@ -150,7 +149,7 @@
 
   <div id="resultList">
     <div class="empty-box">
-      輸入起訖點與出發時間後，系統會同時列出<b>市區公車（含具體車號）</b>、<b>地鐵／捷運</b>、<b>計程車</b>與<b>全程步行</b>四種方案的預估時間與花費。
+      輸入起訖點與出發時間後，系統會一次完整列出<b>市區公車（含具體車號）</b>、<b>地鐵／捷運</b>、<b>計程車</b>與<b>全程步行</b>四種方案的預估時間與花費。
     </div>
   </div>
 </main>
@@ -227,7 +226,6 @@
   if (!COUNTRY_META[activeCurrency]) activeCurrency = 'TWD';
 
   let geminiKeyIdx = 0;
-  let cachedGeminiModels = null;
   let lastResultData = null;
 
   function setNowDateTime() {
@@ -270,7 +268,6 @@
   geminiKeyInput.value = localStorage.getItem('gemini_api_key') || '';
   geminiKeyInput.addEventListener('change', () => {
     localStorage.setItem('gemini_api_key', geminiKeyInput.value.trim());
-    cachedGeminiModels = null;
   });
 
   function getGeminiKeys() {
@@ -426,27 +423,10 @@
       .replace(/\s+/g, ' ')
       .trim();
 
-    function queryNominatim(q) {
-      return new Promise(resolve => {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => { ctrl.abort(); resolve(null); }, 1500);
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${countryCode}&q=${encodeURIComponent(q)}`;
-        fetch(url, { signal: ctrl.signal, headers: { 'Accept-Language': 'zh-TW,ko,ja,en' } })
-          .then(r => r.json())
-          .then(arr => {
-            clearTimeout(t);
-            if (Array.isArray(arr) && arr[0]) {
-              resolve({ lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), display: arr[0].display_name });
-            } else resolve(null);
-          })
-          .catch(() => { clearTimeout(t); resolve(null); });
-      });
-    }
-
     function queryPhoton(q) {
       return new Promise(resolve => {
         const ctrl = new AbortController();
-        const t = setTimeout(() => { ctrl.abort(); resolve(null); }, 1500);
+        const t = setTimeout(() => { ctrl.abort(); resolve(null); }, 1200);
         const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1`;
         fetch(url, { signal: ctrl.signal })
           .then(r => r.json())
@@ -464,11 +444,10 @@
       });
     }
 
-    const queries = [queryPhoton(fullQuery), queryNominatim(fullQuery)];
+    const queries = [queryPhoton(fullQuery)];
     if (fallbackQuery && fallbackQuery !== fullQuery) {
       queries.push(queryPhoton(fallbackQuery));
     }
-
     const results = await Promise.all(queries);
     return results.find(Boolean) || null;
   }
@@ -476,7 +455,7 @@
   async function getWalkLegMetrics(geoA, geoB) {
     if (!geoA || !geoB) return null;
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 1600);
+    const t = setTimeout(() => ctrl.abort(), 1200);
     try {
       const url = `https://router.project-osrm.org/route/v1/foot/${geoA.lon},${geoA.lat};${geoB.lon},${geoB.lat}?overview=false`;
       const res = await fetch(url, { signal: ctrl.signal });
@@ -495,35 +474,23 @@
 
   async function getRealRoadMetrics(geoA, geoB) {
     if (!geoA || !geoB) return null;
-
-    async function fetchDrive() {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 1600);
-      try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${geoA.lon},${geoA.lat};${geoB.lon},${geoB.lat}?overview=false`;
-        const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(t);
-        const data = await res.json();
-        const route = data?.routes?.[0];
-        if (route) {
-          return { km: route.distance / 1000, minutes: Math.round(route.duration / 60) };
-        }
-      } catch (e) { clearTimeout(t); }
-      return null;
-    }
-
-    const [drive, walk] = await Promise.all([fetchDrive(), getWalkLegMetrics(geoA, geoB)]);
-    if (!drive && !walk) return null;
-
-    const walkKm = walk ? walk.km : Number((drive.km * 0.95).toFixed(1));
-    const walkMins = walk ? walk.mins : Math.max(1, Math.round((walkKm / 4.5) * 60));
-
-    return {
-      driveKm: drive ? Number(drive.km.toFixed(1)) : walkKm,
-      driveMins: drive ? Math.max(1, drive.minutes) : Math.max(1, Math.round(walkKm * 2.2)),
-      walkKm,
-      walkMins
-    };
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 1200);
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${geoA.lon},${geoA.lat};${geoB.lon},${geoB.lat}?overview=false`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(t);
+      const data = await res.json();
+      const route = data?.routes?.[0];
+      if (route) {
+        const driveKm = Number((route.distance / 1000).toFixed(1));
+        const driveMins = Math.max(1, Math.round(route.duration / 60));
+        const walkKm = Number((driveKm * 0.92).toFixed(1));
+        const walkMins = Math.max(1, Math.round((walkKm / 4.5) * 60));
+        return { driveKm, driveMins, walkKm, walkMins };
+      }
+    } catch (e) { clearTimeout(t); }
+    return null;
   }
 
   function formatDurationMinutes(mins) {
@@ -534,24 +501,6 @@
     return m > 0 ? `約 ${h} 小時 ${m} 分鐘` : `約 ${h} 小時`;
   }
 
-  async function getCandidateModels(key) {
-    if (cachedGeminiModels && cachedGeminiModels.length) return [...cachedGeminiModels];
-    return ['gemini-2.5-flash', 'gemini-2.5-flash-lite', '__FETCH_LIST__'];
-  }
-
-  async function fetchFallbackModels(key) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || 'Gemini Key 無效');
-    const models = (data.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace('models/', ''))
-      .filter(id => /gemini/i.test(id) && !/image|audio|tts|thinking|embedding|aqa|pro-vision/i.test(id));
-    models.sort((a, b) => (/flash/.test(a) ? 1 : 2) - (/flash/.test(b) ? 1 : 2));
-    cachedGeminiModels = models;
-    return models;
-  }
-
   function extractJsonObject(raw) {
     const stripped = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
     const first = stripped.indexOf('{');
@@ -560,6 +509,45 @@
       return JSON.parse(stripped.slice(first, last + 1));
     }
     return JSON.parse(stripped);
+  }
+
+  // 帶單次超時保護的 Gemini 呼叫（關閉 thinkingConfig 確保 1.5～2.5 秒秒回）
+  async function callGeminiFast(key, model, prompt, timeoutMs = 8000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 2048,
+          responseMimeType: 'application/json'
+        }
+      };
+      // 針對 2.5 系列明確關閉隱藏思考（thinkingBudget: 0），消除首字等待時間
+      if (/2\.5/.test(model)) {
+        payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error?.message || `HTTP ${res.status}`);
+      }
+      const rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+      if (!rawText) throw new Error(`${model} 回傳空白`);
+      return extractJsonObject(rawText);
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
+    }
   }
 
   calcBtn.onclick = async () => {
@@ -578,62 +566,28 @@
 
     const meta = COUNTRY_META[activeCurrency];
     calcBtn.disabled = true;
-    statusText.textContent = '⚡ 正在競速定位地址與道路距離...';
+    statusText.textContent = '⚡ 正在同時定位地址並估算公車、地鐵、計程車與步行...';
 
+    // 先做最多 1.2 秒快速座標定位（不阻塞太久）
     const [geoStart, geoEnd] = await Promise.all([
       geocodeExactAddress(origin, city, meta.countryCode),
       geocodeExactAddress(dest, city, meta.countryCode)
     ]);
     const roadMetrics = await getRealRoadMetrics(geoStart, geoEnd);
 
-    // 階段 1：先顯示「載入中提示橫幅」與已定位的步行參考卡片
-    const cleanOrig = cleanAddressForGeocode(origin);
-    const cleanDest = cleanAddressForGeocode(dest);
-    renderRouteCards({
-      overview: '正在向 AI 查詢公車號碼、地鐵轉乘、班距與車資，請稍候 2～3 秒...',
-      origin_local: cleanOrig,
-      dest_local: cleanDest,
-      currency: activeCurrency,
-      origin,
-      dest,
-      city,
-      whenText,
-      rawTime,
-      geoStart,
-      geoEnd,
-      roadMetrics,
-      isLoadingAi: true,
-      options: roadMetrics ? [{
-        mode: '全程步行（確切地址直達）',
-        transit_type: 'walk',
-        line_numbers: [],
-        badge: roadMetrics.walkMins <= 25 ? '短距離推薦' : '免車資',
-        op_status: 'open',
-        op_note: '隨時可出發',
-        nav_mode: 'walking',
-        duration_text: formatDurationMinutes(roadMetrics.walkMins),
-        distance_km: roadMetrics.walkKm,
-        cost_min: 0,
-        cost_max: 0,
-        is_per_vehicle: false,
-        fare_basis: `實測步行 ${roadMetrics.walkKm} km（時速 4.5 km/h）`,
-        route_detail: `從「${cleanOrig}」直接步行前往「${cleanDest}」，全段約 ${roadMetrics.walkKm} 公里。`
-      }] : []
-    });
-
     let geoPromptBlock = '';
     if (geoStart || geoEnd || roadMetrics) {
       const lines = [];
-      if (geoStart) lines.push(`起點座標(${geoStart.lat.toFixed(4)},${geoStart.lon.toFixed(4)}) ${geoStart.display}`);
-      if (geoEnd) lines.push(`終點座標(${geoEnd.lat.toFixed(4)},${geoEnd.lon.toFixed(4)}) ${geoEnd.display}`);
-      if (roadMetrics) lines.push(`實測道路${roadMetrics.driveKm}km(開車${roadMetrics.driveMins}分)/步行${roadMetrics.walkKm}km(${roadMetrics.walkMins}分)`);
-      geoPromptBlock = `\n實測定位：${lines.join('；')}\n`;
+      if (geoStart) lines.push(`起點(${geoStart.lat.toFixed(4)},${geoStart.lon.toFixed(4)})`);
+      if (geoEnd) lines.push(`終點(${geoEnd.lat.toFixed(4)},${geoEnd.lon.toFixed(4)})`);
+      if (roadMetrics) lines.push(`道路${roadMetrics.driveKm}km(開車${roadMetrics.driveMins}分)/步行${roadMetrics.walkKm}km(${roadMetrics.walkMins}分)`);
+      geoPromptBlock = `\n定位參考：${lines.join('；')}\n`;
     }
 
-    const prompt = `你是精通${meta.country}（${city}）公車路線號碼、地鐵／捷運時刻表（首末班車／班距）與計程車跳表費率的交通規劃師。
+    const prompt = `你是精通${meta.country}（${city}）公車號碼、地鐵時刻表（首末班車／班距）與計程車費率的交通規劃師。
 出發時間：${whenText}｜起點：${origin}｜終點：${dest}｜城市：${city}｜人數：${pax}｜幣別：${activeCurrency}
 ${geoPromptBlock}
-【強制要求】：options 陣列**必須完整包含 4 種不同交通方式**（缺一不可）：
+【強制要求】：options 陣列必須一次完整包含以下 4 種交通方式（缺一不可）：
 ${meta.requiredModes}
 
 規則：
@@ -643,63 +597,18 @@ ${meta.requiredModes}
 4. 嚴格只輸出合法 JSON 物件：
 {"overview":"一句話總結距離、營運狀況與最佳方案","origin_local":"乾淨標準起點","dest_local":"乾淨標準終點","options":[{"mode":"方式名稱","transit_type":"bus|rail|taxi|walk","line_numbers":["車號"],"badge":"推薦標籤或空字串","op_status":"open|warn|closed","op_note":"營運狀態","headway_info":"班距與末班資訊","nav_mode":"transit|driving|walking","board_stop":"上車站","alight_stop":"下車站","pre_walk_mins":5,"ride_mins":25,"post_walk_mins":4,"duration_text":"約 34 分鐘","distance_km":10.5,"cost_min":1500,"cost_max":1500,"is_per_vehicle":false,"fare_basis":"計價依據","route_detail":"精簡三段路線說明"}]}`;
 
-    statusText.textContent = '⚡ AI 正在估算公車號碼、地鐵、計程車與班次...';
-
+    const FAST_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
     const startIdx = geminiKeyIdx++;
     let lastErr = '所有模型皆無法回應';
 
     for (let kOffset = 0; kOffset < keys.length; kOffset++) {
       const key = keys[(startIdx + kOffset) % keys.length];
-      let models = await getCandidateModels(key);
 
-      for (let i = 0; i < models.length; i++) {
-        let model = models[i];
-        if (model === '__FETCH_LIST__') {
-          try {
-            const fetched = await fetchFallbackModels(key);
-            models.splice(i, 1, ...fetched.filter(m => !models.includes(m)));
-            model = models[i];
-            if (!model) break;
-          } catch (e) {
-            lastErr = e.message;
-            break;
-          }
-        }
-
+      for (const model of FAST_MODELS) {
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-          const payload = {
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.1,
-              maxOutputTokens: 4096,
-              responseMimeType: 'application/json'
-            }
-          };
-          if (/2\.5|3\./.test(model)) {
-            payload.generationConfig.thinkingConfig = { thinkingBudget: 512 };
-          }
-
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            lastErr = data.error?.message || `HTTP ${res.status}`;
-            continue;
-          }
-
-          const rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-          if (!rawText) {
-            lastErr = `${model} 回傳空白內容`;
-            continue;
-          }
-          const parsed = extractJsonObject(rawText);
-
+          const parsed = await callGeminiFast(key, model, prompt, 8000);
           if (!Array.isArray(parsed.options) || parsed.options.length < 2) {
-            lastErr = `${model} 回傳方案數不足，自動切換下一個模型重試`;
+            lastErr = `${model} 回傳方案數不足`;
             continue;
           }
 
@@ -747,14 +656,16 @@ ${meta.requiredModes}
             rawTime,
             geoStart,
             geoEnd,
-            roadMetrics,
-            isLoadingAi: false
+            roadMetrics
           };
+
+          // 全部交通方式（公車、地鐵、計程車、步行）一次性完整渲染出來！
           renderRouteCards(lastResultData);
           const sec = ((performance.now() - t0) / 1000).toFixed(1);
-          statusText.textContent = `完成（共 ${parsed.options.length} 種方案，耗時 ${sec} 秒，使用 ${model}）`;
+          statusText.textContent = `✅ 全部 ${parsed.options.length} 種方案一次完成（耗時 ${sec} 秒，使用 ${model}）`;
           calcBtn.disabled = false;
 
+          // 背景靜默補精準站牌步行公尺數（不影響初次顯示）
           refineWalkLegsInBackground(lastResultData, city, meta.countryCode);
           return;
         } catch (err) {
@@ -764,8 +675,8 @@ ${meta.requiredModes}
     }
 
     calcBtn.disabled = false;
-    statusText.textContent = `⚠️ AI 查詢失敗：${lastErr}`;
-    alert('其他交通方式查詢失敗（目前僅顯示地理定位步行參考）：\n' + lastErr);
+    statusText.textContent = `⚠️ 查詢失敗：${lastErr}`;
+    alert('路線估算失敗：\n' + lastErr);
   };
 
   async function refineWalkLegsInBackground(resultObj, city, countryCode) {
@@ -932,13 +843,6 @@ ${meta.requiredModes}
     }
 
     resultList.innerHTML = '';
-    if (data.isLoadingAi) {
-      const banner = document.createElement('div');
-      banner.className = 'loading-banner';
-      banner.textContent = '⏳ 正在載入公車號碼、地鐵轉乘與計程車預估中（已先顯示定位步行參考）...';
-      resultList.appendChild(banner);
-    }
-
     const options = Array.isArray(data.options) ? data.options : [];
     options.forEach((opt, idx) => {
       const minC = Number(opt.cost_min) || 0;
