@@ -48,12 +48,14 @@
     #resultList { display: flex; flex-direction: column; gap: 12px; }
     .mode-card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
     .mode-card.best { border-color: var(--emerald); }
+    .mode-card.transfer-card { border-color: #a855f7; }
     .mode-card.walk-card { border-color: #38bdf8; }
     .mode-card.unavailable { opacity: 0.62; border-color: #7f1d1d; background: #181c28; }
     .mode-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
     .mode-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .mode-name { font-size: 18px; font-weight: 800; color: #fff; }
     .mode-tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #064e3b; color: #34d399; font-weight: 700; }
+    .mode-tag.transfer { background: #3b0764; color: #e9d5ff; }
     .op-badge { font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 800; white-space: nowrap; }
     .op-open { background: #064e3b; color: #6ee7b7; }
     .op-warn { background: #451a03; color: #fcd34d; border: 1px solid #d97706; }
@@ -62,6 +64,7 @@
     .line-badge-label { font-size: 11px; color: #94a3b8; font-weight: 700; }
     .line-chip { background: #1e3a8a; color: #93c5fd; border: 1px solid #3b82f6; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.3px; }
     .line-chip.bus { background: #064e3b; color: #6ee7b7; border-color: #10b981; }
+    .line-chip.transfer { background: #3b0764; color: #e9d5ff; border-color: #a855f7; }
     .next-bus-bar { background: #131c31; border: 1px solid #2e4063; border-radius: 9px; padding: 8px 11px; font-size: 12px; color: #e2e8f0; display: flex; flex-direction: column; gap: 3px; }
     .next-bus-main { font-weight: 700; color: #7dd3fc; }
     .next-bus-sub { font-size: 11px; color: #94a3b8; }
@@ -114,7 +117,7 @@
 </header>
 
 <div id="status">
-  <span id="statusText">免綁卡｜已鎖定優先抓取免轉乘直達快線（temperature = 0）</span>
+  <span id="statusText">免綁卡｜全列所有免轉乘直達公車號碼，需轉乘路線獨立分欄顯示</span>
   <span id="fxTimeText" style="color:#94a3b8;"></span>
 </div>
 
@@ -142,14 +145,14 @@
       <input type="text" id="destInput" placeholder="目的地（例如：KBS Arena 或確切門牌地址）">
       <button type="button" class="swap-btn" id="swapBtn" title="起終點互換">⇅</button>
     </div>
-    <button type="button" class="btn-calc" id="calcBtn">估算直達公車號碼、班次時間、前後步行與花費</button>
+    <button type="button" class="btn-calc" id="calcBtn">估算全部直達公車、轉乘方案、前後步行與花費</button>
   </div>
 
   <div class="overview-box" id="overviewBox"></div>
 
   <div id="resultList">
     <div class="empty-box">
-      直接貼上<b>訂房網站韓文地址（含舊地番與郵遞區號也沒關係）</b>與目的地，系統會自動清理並轉為標準道路名地址、優先抓出<b>免轉乘直達快線</b>與三段時間。
+      系統會將<b>【所有免轉乘直達公車號碼】</b>全部列在同一張主卡（方便在站牌看哪台先來就搭哪台），並將<b>【需轉乘公車／地鐵轉乘方案】</b>獨立列在另一張卡片。
     </div>
   </div>
 </main>
@@ -187,7 +190,7 @@
       countryCode: 'tw',
       defaultCity: '台中',
       decimals: 0,
-      modesHint: '直達幹線公車（優先免轉乘快速路線，列具體公車號碼，如 300、301、35、73 等）、捷運／台鐵／高鐵、計程車／Uber',
+      modesHint: '① 免轉乘直達公車（全列所有可一車直達的公車號碼，如 300、301、302、303、304、309、310 或 35、73 等）；② 需轉乘公車／公車轉捷運（獨立一欄）；③ 捷運／台鐵／高鐵；④ 計程車／Uber',
       originPlaceholder: '出發地（例：國立中興大學、台中市南區興大路145號）',
       destPlaceholder: '目的地（例：台中火車站、高鐵台中站）'
     },
@@ -196,7 +199,7 @@
       countryCode: 'kr',
       defaultCity: '首爾',
       decimals: 2,
-      modesHint: '免轉乘直達幹線／快速巴士（優先藍色幹線간선버스如 601、605、652 等一車直達路線）、地鐵（如 5號線、9號線）、計程車／Kakao T',
+      modesHint: '① 免轉乘直達快線公車（全列所有可一車直達的藍色幹線／支線公車號碼，如 601、605、652、6629 等）；② 需轉乘公車／公車轉地鐵方案（獨立一欄）；③ 首爾地鐵（如 2號線轉5號線／9號線）；④ 計程車／Kakao T',
       originPlaceholder: '出發地（貼上訂房網韓文地址，含舊地番與郵遞區號均可）',
       destPlaceholder: '目的地（例：KBS Arena、明洞站）'
     },
@@ -205,7 +208,7 @@
       countryCode: 'jp',
       defaultCity: '東京',
       decimals: 3,
-      modesHint: 'JR／地鐵直達快線、都營巴士／市區公車（列出具體系統號碼）、計程車／GO',
+      modesHint: '① 免轉乘直達巴士／路線（全列所有可一車直達的系統號碼）；② 需轉乘公車／巴士轉地鐵方案（獨立一欄）；③ JR／東京地鐵；④ 計程車／GO',
       originPlaceholder: '出發地（貼上飯店日文或英文確切地址）',
       destPlaceholder: '目的地（例：東京巨蛋、渋谷站）'
     },
@@ -214,7 +217,7 @@
       countryCode: 'th',
       defaultCity: '曼谷',
       decimals: 4,
-      modesHint: '直達冷氣公車／快速巴士（列出具體路線號碼）、BTS 空鐵／MRT 地鐵、計程車／Grab／Bolt',
+      modesHint: '① 免轉乘直達冷氣公車（全列所有可一車直達的路線號碼）；② 需轉乘公車／巴士轉BTS或MRT方案（獨立一欄）；③ BTS 空鐵／MRT 地鐵；④ 計程車／Grab／Bolt',
       originPlaceholder: '出發地（貼上飯店英文或泰文確切地址）',
       destPlaceholder: '目的地（例：Impact Arena、暹羅百麗宮）'
     }
@@ -596,40 +599,41 @@
     }
 
     const prompt = `你是一位精通${meta.country}（${city}及跨縣市）公車路線號碼、站牌位置、韓國舊地番轉道路名地址、地鐵／捷運時刻表（含首末班車與平均班距）以及計程車費率表的交通規劃師。
-請針對「出發時間：${whenText}（當地時間）」，規劃從「${origin}」到「${dest}」（所在城市／地區：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的交通方案（包含：${meta.modesHint}，以及全程步行）。
+請針對「出發時間：${whenText}（當地時間）」，規劃從「${origin}」到「${dest}」（所在城市／地區：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的交通方案。
 ${geoPromptBlock}
-核心要求（必讀）：
-1. **【直達快線最優先】**：
-  - 公車方案必須**優先挑選免轉乘（0 轉乘）、走主幹道的直達快線／幹線公車**（例如首爾藍色幹線巴士 간선버스 如 601、605、652 等一車直達路線，或台灣幹線公車），**不要優先推薦需要繞路或多次轉乘的慢速支線**！
-  - \`ride_mins\` 請填寫「實際搭車行駛時間」（不要額外灌水等車班距，班距獨立寫在 \`headway_info\` 即可），確保 \`pre_walk_mins + ride_mins + post_walk_mins\` 反映真實直達快線所需時間。
-2. **韓國舊地番（동/번지）與倒序地址處理**：
-  - 若輸入包含韓國舊地番地址或舊郵遞區號（例如「창천동 501-16 서울 대한민국 120-180」），請直接識別該位置（如首爾西大門區滄川洞／新村站與弘大入口站之間），並在 \`origin_local\` / \`dest_local\` 輸出乾淨、Naver Map 一定搜得到的**純韓文現代道路名地址（도로명주소）或標準地標名**（例如「서울 서대문구 창천동 501-16」或對應的「연세로 / 신촌로」道路名，絕對不要保留「대한민국」或「120-180」舊郵遞區號）。
-3. **公車方案必須列出具體幾號公車**：
-  - 在 \`line_numbers\` 陣列中列出所有能從出發地附近**一車直達**到達目的地的**真實具體直達快線公車號碼**（例如首爾填 \`["601", "605", "652"]\`，台中填 \`["300", "301", "35"]\`）或地鐵線別（例如 \`["首爾地鐵 2號線 → 5號線"]\`）。
-4. **前段步行＋乘車＋後段步行三段拆解**：
+核心要求（必讀，請嚴格執行）：
+1. **【全部免轉乘直達快線全列】**：
+  - 第一項方案必須是「**免轉乘直達快線公車（一車直達）**」（\`transit_type\`: "bus"，\`is_transfer\`: false）。
+  - 在 \`line_numbers\` 陣列中，**不可只列一班車！請把同廊道上所有能從出發地附近「一車免轉乘直達」目的地的全部公車號碼完整列出來**（例如首爾若同廊道有 601、605、652、6629、6712 可直達，就全部列入 \`["601", "605", "652", "6629", "6712"]\`；台中若同廊道有 300、301、302、303、304、309、310 可直達，就全部列入陣列），讓使用者在站牌看到哪台先來就能直接搭！
+  - \`ride_mins\` 請填寫「直達快線實際搭車行駛時間」（不要額外灌水等車班距，班距獨立寫在 \`headway_info\` 即可）。
+2. **【需轉乘路線獨立寫在另一欄】**：
+  - 第二項方案必須獨立分開為「**需轉乘公車／公車轉地鐵方案**」（\`transit_type\`: "transfer"，\`is_transfer\`: true），在 \`line_numbers\` 標明轉乘組合（例如 \`["7711 → 652", "6712 → 5號線"]\`），並在 \`route_detail\` 清楚寫明在哪一站換車、需轉乘 1 次。不要把需轉乘的車號混入第一張直達快線卡片！
+3. **【地鐵、計程車與步行各自獨立成欄】**：
+  - 接著依序輸出「地鐵／捷運方案」、「計程車／叫車方案」與「全程步行方案」，共 5 張獨立卡片。
+4. **韓國舊地番（동/번지）與倒序地址處理**：
+  - 若輸入包含韓國舊地番地址或舊郵遞區號（例如「창천동 501-16 서울 대한민국 120-180」），請直接識別該位置，並在 \`origin_local\` / \`dest_local\` 輸出乾淨、Naver Map 一定搜得到的**純韓文現代道路名地址（도로명주소）或標準地標名**（例如「서울 서대문구 창천동 501-16」，絕對不要保留「대한민국」或「120-180」舊郵遞區號）。
+5. **前段步行＋乘車＋後段步行三段拆解**：
   - 填寫 \`board_stop\`（上車站牌／地鐵站純當地語言名稱，韓國填純韓文）與 \`alight_stop\`（下車站牌／地鐵站純當地語言名稱，韓國填純韓文）。
   - 填寫 \`pre_walk_mins\`（從出發地走到上車站的分鐘數）、\`ride_mins\`（純搭車分鐘數）、\`post_walk_mins\`（下車走到目的地的分鐘數）。
-5. **班距與預計下一班車時間推算**：
-  - 填寫 \`headway_info\`：說明該時段（考慮出發時間 ${whenText} 與走到站牌時間）的平均發車班距、首末班車時間，以及預估可搭上的最近一班車時間。
-6. 務必包含一項全程步行方案（\`nav_mode\`: "walking"，\`cost_min\`: 0，\`cost_max\`: 0）。
 
 請嚴格只輸出合法 JSON 物件（不要加任何前後說明文字）：
 {
-  "overview": "一句話總結「${origin}」到「${dest}」實際位置與距離、直達快線建議、在「${whenText}」的營運與夜間加成提醒",
-  "origin_local": "出發地的乾淨當地標準道路名地址或地標名（台灣填繁體中文；韓國填純韓文如 서울 서대문구 창천동 501-16，絕不加郵遞區號或括號）",
-  "dest_local": "目的地的乾淨當地標準道路名地址或地標名（台灣填繁體中文；韓國填純韓文如 KBS아레나，絕不加郵遞區號或括號）",
+  "overview": "一句話總結「${origin}」到「${dest}」實際位置與距離、全部免轉乘直達快線車號建議，以及在「${whenText}」的營運提醒",
+  "origin_local": "出發地的乾淨當地標準道路名地址或地標名",
+  "dest_local": "目的地的乾淨當地標準道路名地址或地標名",
   "options": [
     {
-      "mode": "直達快線公車（免轉乘）或 地鐵 或 計程車 或 全程步行",
-      "transit_type": "bus 或 rail 或 taxi 或 walk",
-      "line_numbers": ["601", "605"],
-      "badge": "免轉乘直達快線（或：最省錢、深夜首選，停駛則留空）",
-      "op_status": "open 或 warn 或 closed",
-      "op_note": "簡短營運狀態（如：正常營運中、末班車注意、已收班停駛、24小時直達）",
-      "headway_info": "平均班距約 6～10 分鐘｜末班車 23:45（請以即時動態確認精準秒數）",
-      "nav_mode": "transit 或 driving 或 walking",
-      "board_stop": "上車站名（純當地語言，門到門直達填空字串）",
-      "alight_stop": "下車站名（純當地語言，門到門直達填空字串）",
+      "mode": "免轉乘直達快線公車（一車直達）",
+      "transit_type": "bus",
+      "is_transfer": false,
+      "line_numbers": ["601", "605", "652", "6629"],
+      "badge": "免轉乘直達快線（全列可搭車號）",
+      "op_status": "open",
+      "op_note": "正常營運中",
+      "headway_info": "多線聯合班距約 3～6 分鐘｜末班車 23:45（請以即時動態確認精準秒數）",
+      "nav_mode": "transit",
+      "board_stop": "上車站名（純當地語言）",
+      "alight_stop": "下車站名（純當地語言）",
       "pre_walk_mins": 5,
       "ride_mins": 28,
       "post_walk_mins": 5,
@@ -638,13 +642,36 @@ ${geoPromptBlock}
       "cost_min": 1500,
       "cost_max": 1500,
       "is_per_vehicle": false,
-      "fare_basis": "依官方票價或起跳＋里程跳表費率推算",
-      "route_detail": "清楚寫出：1) 從出發地步行約 X 分鐘至【上車站】；2) 搭乘幾號直達公車或哪條地鐵線、在哪站下車；3) 下車後步行約 Z 分鐘抵達目的地。"
+      "fare_basis": "依官方票價推算",
+      "route_detail": "1) 從出發地步行約 5 分鐘至【上車站】；2) 搭乘上述任一班直達快線公車（一車直達免轉乘），於【下車站】下車；3) 下車後步行約 5 分鐘抵達目的地。"
+    },
+    {
+      "mode": "需轉乘公車／公車轉地鐵（備選）",
+      "transit_type": "transfer",
+      "is_transfer": true,
+      "line_numbers": ["7711 → 652", "支線公車 → 5號線"],
+      "badge": "需轉乘 1 次",
+      "op_status": "open",
+      "op_note": "正常營運中",
+      "headway_info": "含轉乘等車約 5～8 分鐘｜末班車 23:30",
+      "nav_mode": "transit",
+      "board_stop": "首段上車站名",
+      "alight_stop": "末段下車站名",
+      "pre_walk_mins": 4,
+      "ride_mins": 36,
+      "post_walk_mins": 5,
+      "duration_text": "約 45 分鐘",
+      "distance_km": 12.2,
+      "cost_min": 1500,
+      "cost_max": 1600,
+      "is_per_vehicle": false,
+      "fare_basis": "30分鐘內轉乘享免費或轉乘優惠",
+      "route_detail": "需轉乘 1 次：先搭乘首段路線至轉乘站，換乘第二段路線至【末段下車站】下車後步行抵達。"
     }
   ]
 }`;
 
-    statusText.textContent = 'AI 正在轉換地址並抓取免轉乘直達快線、班距與前後段步行時間...';
+    statusText.textContent = 'AI 正在抓取全部免轉乘直達快線車號與轉乘備選方案...';
 
     const startIdx = geminiKeyIdx++;
     let lastErr = '所有模型皆無法回應';
@@ -788,7 +815,7 @@ ${geoPromptBlock}
             roadMetrics: finalRoad
           };
           renderRouteCards(lastResultData);
-          statusText.textContent = `已完成規劃（使用模型：${model}，直達快線優先）`;
+          statusText.textContent = `已完成規劃（使用模型：${model}，直達與轉乘分欄顯示）`;
           calcBtn.disabled = false;
           return;
         } catch (err) {
@@ -914,6 +941,7 @@ ${geoPromptBlock}
       const minC = Number(opt.cost_min) || 0;
       const maxC = Number(opt.cost_max) || minC;
       const isWalk = opt.nav_mode === 'walking';
+      const isTransfer = opt.is_transfer === true || opt.transit_type === 'transfer' || /轉乘/.test(opt.mode || '');
       const twdText = formatTwdRange(minC, maxC, curr);
       const foreignText = formatForeignRange(minC, maxC, curr);
       const unitNote = isWalk ? '步行移動' : (opt.is_per_vehicle ? '整車總車資（多人可分攤）' : '單人票價');
@@ -929,10 +957,15 @@ ${geoPromptBlock}
       let lineBadgesHtml = '';
       if (Array.isArray(opt.line_numbers) && opt.line_numbers.length > 0) {
         const isBus = opt.transit_type === 'bus' || /公車|巴士/.test(opt.mode || '');
-        const chips = opt.line_numbers.map(num => `<span class="line-chip ${isBus ? 'bus' : ''}">${isBus ? '🚌 ' : '🚇 '}${escapeHtml(num)}</span>`).join('');
+        const labelTitle = isTransfer ? '轉乘組合路線：' : (isBus ? '全部可搭直達車號（共 ' + opt.line_numbers.length + ' 路）：' : '可搭路線／車號：');
+        const chips = opt.line_numbers.map(num => {
+          const cls = isTransfer ? 'transfer' : (isBus ? 'bus' : '');
+          const icon = isTransfer ? '🔄 ' : (isBus ? '🚌 ' : '🚇 ');
+          return `<span class="line-chip ${cls}">${icon}${escapeHtml(num)}</span>`;
+        }).join('');
         lineBadgesHtml = `
           <div class="line-badges-row">
-            <span class="line-badge-label">可搭路線／車號：</span>
+            <span class="line-badge-label">${labelTitle}</span>
             ${chips}
           </div>
         `;
@@ -961,6 +994,7 @@ ${geoPromptBlock}
         const preText = typeof opt.pre_walk_mins === 'number' ? `約 ${opt.pre_walk_mins} 分鐘${preDist}` : '-';
         const rideText = typeof opt.ride_mins === 'number' ? `約 ${opt.ride_mins} 分鐘` : '-';
         const postText = typeof opt.post_walk_mins === 'number' ? `約 ${opt.post_walk_mins} 分鐘${postDist}` : '-';
+        const rideSubText = isTransfer ? '含換車轉乘' : '一車直達行駛';
         walkLegsHtml = `
           <div class="walk-legs-box">
             <div class="walk-leg">
@@ -971,7 +1005,7 @@ ${geoPromptBlock}
             <div class="walk-leg">
               <div class="walk-leg-title">🚌 搭車時間</div>
               <div class="walk-leg-val">${escapeHtml(rideText)}</div>
-              <div class="walk-leg-sub">直達快線行駛</div>
+              <div class="walk-leg-sub">${rideSubText}</div>
             </div>
             <div class="walk-leg">
               <div class="walk-leg-title">🚶 下車後步行</div>
@@ -983,12 +1017,12 @@ ${geoPromptBlock}
       }
 
       const card = document.createElement('div');
-      card.className = 'mode-card' + (isClosed ? ' unavailable' : (isWalk ? ' walk-card' : (idx === 0 ? ' best' : '')));
+      card.className = 'mode-card' + (isClosed ? ' unavailable' : (isWalk ? ' walk-card' : (isTransfer ? ' transfer-card' : (idx === 0 ? ' best' : ''))));
       card.innerHTML = `
         <div class="mode-top">
           <div class="mode-title-wrap">
             <span class="mode-name">${escapeHtml(opt.mode || '交通方案')}</span>
-            ${!isClosed && opt.badge ? `<span class="mode-tag">${escapeHtml(opt.badge)}</span>` : ''}
+            ${!isClosed && opt.badge ? `<span class="mode-tag ${isTransfer ? 'transfer' : ''}">${escapeHtml(opt.badge)}</span>` : ''}
           </div>
           <span class="op-badge ${opBadgeClass}">${escapeHtml(opPrefix + opText)}</span>
         </div>
