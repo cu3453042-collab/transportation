@@ -114,7 +114,7 @@
 </header>
 
 <div id="status">
-  <span id="statusText">免綁卡｜顯示公車號碼徽章、前／後段步行時間、班距推算與即時動態直連</span>
+  <span id="statusText">免綁卡｜支援韓國舊地番／郵遞區號自動轉道路名、公車號碼與前後步行時間</span>
   <span id="fxTimeText" style="color:#94a3b8;"></span>
 </div>
 
@@ -135,7 +135,7 @@
 
     <div class="point-row">
       <span class="point-badge badge-start">起</span>
-      <input type="text" id="originInput" placeholder="出發地（貼上飯店確切地址或地標）">
+      <input type="text" id="originInput" placeholder="出發地（貼上訂房網地址，如 창천동 501-16 서울 대한민국 120-180）">
     </div>
     <div class="point-row">
       <span class="point-badge badge-end">終</span>
@@ -149,10 +149,7 @@
 
   <div id="resultList">
     <div class="empty-box">
-      輸入起訖點與出發時間後，系統會列出：<br>
-      ① <b>可搭乘的具體公車號碼／地鐵線別徽章</b><br>
-      ② <b>走到上車站 ＋ 搭車 ＋ 下車後步行</b> 三段時間拆解與班距推算<br>
-      ③ 一鍵開啟 <b>Naver Map / Google Maps / 官方即時到站動態</b> 查看秒級倒數。
+      直接貼上<b>訂房網站韓文地址（含舊地番與郵遞區號也沒關係）</b>與目的地，系統會自動清理並轉為標準道路名地址、拆解<b>走到站牌 ＋ 搭車 ＋ 下車步行</b>三段時間。
     </div>
   </div>
 </main>
@@ -200,7 +197,7 @@
       defaultCity: '首爾',
       decimals: 2,
       modesHint: '市區公車／幹線／支線巴士（請列出具體公車號碼，如 652、6629、601、N26 等）、地鐵（如 5號線、9號線）、計程車／Kakao T',
-      originPlaceholder: '出發地（貼上飯店韓文或英文確切地址）',
+      originPlaceholder: '出發地（貼上訂房網韓文地址，含舊地番與郵遞區號均可）',
       destPlaceholder: '目的地（例：KBS Arena、明洞站）'
     },
     JPY: {
@@ -401,19 +398,35 @@
   syncUiForCurrency(activeCurrency, true);
   loadTwdRates(false);
 
+  // 清理訂房網站地址（移除國名、舊6碼/新5碼郵遞區號、樓層括號，並正規化韓文倒序地址）
   function cleanAddressForGeocode(raw) {
-    return raw
+    let s = raw
       .replace(/\(.*?\)|（.*?）/g, ' ')
+      .replace(/대한민국|South Korea|Republic of Korea|Korea|台灣|臺灣|Taiwan|日本|Japan|泰國|Thailand/gi, ' ')
+      .replace(/\b\d{3}-\d{3}\b|\b\d{5}\b|\b\d{3}-\d{4}\b/g, ' ')
       .replace(/\d+樓|\d+F|\d+층|\d+階|B\d+|地下\d+樓|\d+室|\d+호/gi, ' ')
+      .replace(/[,，]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+
+    // 若韓文地址把「서울 / 부산」寫在後面（例如 "창천동 501-16 서울"），移到最前面
+    const krCityMatch = s.match(/(서울특별시|서울시|서울|부산광역시|부산시|부산|인천광역시|인천|대구광역시|대구|대전광역시|대전|광주광역시|광주|제주시|제주)/);
+    if (krCityMatch && !s.startsWith(krCityMatch[1])) {
+      s = `${krCityMatch[1]} ${s.replace(krCityMatch[1], '').trim()}`;
+    }
+    return s;
   }
 
   async function geocodeExactAddress(rawAddress, city, countryCode) {
     const cleaned = cleanAddressForGeocode(rawAddress);
     if (!cleaned) return null;
     const fullQuery = cleaned.includes(city) ? cleaned : `${city} ${cleaned}`;
-    const streetOnly = fullQuery.replace(/\d+[-－之]?\d*號.*$/, '').replace(/\d+[-－]\d+$/, '').trim();
+    // 備用降級查詢：去掉台灣門牌號碼，或去掉韓國舊地番「501-16」只留「서울 창천동」
+    const fallbackQuery = fullQuery
+      .replace(/\d+[-－之]?\d*號.*$/, '')
+      .replace(/\b\d+[-－]\d+\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
     async function queryNominatim(q) {
       const ctrl = new AbortController();
@@ -452,9 +465,10 @@
     const [nomFull, phoFull] = await Promise.all([queryNominatim(fullQuery), queryPhoton(fullQuery)]);
     if (nomFull) return nomFull;
     if (phoFull) return phoFull;
-    if (streetOnly && streetOnly !== fullQuery) {
-      const nomStreet = await queryNominatim(streetOnly);
-      if (nomStreet) return nomStreet;
+    if (fallbackQuery && fallbackQuery !== fullQuery) {
+      const [nomFb, phoFb] = await Promise.all([queryNominatim(fallbackQuery), queryPhoton(fallbackQuery)]);
+      if (nomFb) return nomFb;
+      if (phoFb) return phoFb;
     }
     return null;
   }
@@ -565,7 +579,7 @@
 
     const meta = COUNTRY_META[activeCurrency];
     calcBtn.disabled = true;
-    statusText.textContent = '正在定位起訖地址與實測道路距離...';
+    statusText.textContent = '正在解析地址格式並定位真實道路距離...';
 
     const [geoStart, geoEnd] = await Promise.all([
       geocodeExactAddress(origin, city, meta.countryCode),
@@ -576,37 +590,39 @@
     let geoPromptBlock = '';
     if (geoStart || geoEnd || roadMetrics) {
       const lines = [];
-      if (geoStart) lines.push(`- 出發地座標：(${geoStart.lat.toFixed(5)}, ${geoStart.lon.toFixed(5)})，位置：${geoStart.display}`);
-      if (geoEnd) lines.push(`- 目的地座標：(${geoEnd.lat.toFixed(5)}, ${geoEnd.lon.toFixed(5)})，位置：${geoEnd.display}`);
+      if (geoStart) lines.push(`- 出發地定位參考：(${geoStart.lat.toFixed(5)}, ${geoStart.lon.toFixed(5)})，位置：${geoStart.display}`);
+      if (geoEnd) lines.push(`- 目的地定位參考：(${geoEnd.lat.toFixed(5)}, ${geoEnd.lon.toFixed(5)})，位置：${geoEnd.display}`);
       if (roadMetrics) {
         lines.push(`- 【點對點實測路網數據】道路行車距離：${roadMetrics.driveKm} km（開車約 ${roadMetrics.driveMins} 分鐘）；全程直接步行距離：${roadMetrics.walkKm} km（步行約 ${roadMetrics.walkMins} 分鐘）。`);
       }
       geoPromptBlock = `\n【確切地址點對點實測定位】\n${lines.join('\n')}\n`;
     }
 
-    const prompt = `你是一位精通${meta.country}（${city}及跨縣市）公車路線號碼、站牌位置、地鐵／捷運時刻表（含首末班車與平均班距）以及計程車費率表的交通規劃師。
+    const prompt = `你是一位精通${meta.country}（${city}及跨縣市）公車路線號碼、站牌位置、韓國舊地番轉道路名地址、地鐵／捷運時刻表（含首末班車與平均班距）以及計程車費率表的交通規劃師。
 請針對「出發時間：${whenText}（當地時間）」，規劃從「${origin}」到「${dest}」（所在城市／地區：${city}，同行人數：${pax}，計價幣別：${activeCurrency}）的交通方案（包含：${meta.modesHint}，以及全程步行）。
 ${geoPromptBlock}
 核心要求（必讀）：
-1. **公車方案必須列出具體幾號公車**：
-   - 在 \`line_numbers\` 陣列中列出所有能從出發地附近直達或主要轉乘到達目的地的**真實具體公車號碼**（例如韓國首爾填 \`["652", "6629", "601"]\`，台灣台中填 \`["35", "73", "300"]\`）或地鐵線別（例如 \`["首爾地鐵 5號線", "首爾地鐵 9號線"]\`）。若無直達公車，請列出「轉乘組合」（例如 \`["地鐵 5號線 → 652號公車"]\`）。
-2. **前段步行＋乘車＋後段步行三段拆解**：
+1. **韓國舊地番（동/번지）與倒序地址處理**：
+   - 若輸入包含韓國舊地番地址或舊郵遞區號（例如「창천동 501-16 서울 대한민국 120-180」），請直接識別該位置（如首爾西大門區滄川洞／新村站與弘大入口站之間），並在 \`origin_local\` / \`dest_local\` 輸出乾淨、Naver Map 一定搜得到的**純韓文現代道路名地址（도로명주소）或標準地標名**（例如「서울 서대문구 창천동 501-16」或對應的「연세로 / 신촌로」道路名，絕對不要保留「대한민국」或「120-180」舊郵遞區號）。
+2. **公車方案必須列出具體幾號公車**：
+   - 在 \`line_numbers\` 陣列中列出所有能從出發地附近直達或主要轉乘到達目的地的**真實具體公車號碼**（例如首爾填 \`["601", "652", "6629"]\`，台中填 \`["35", "73", "300"]\`）或地鐵線別（例如 \`["首爾地鐵 2號線 → 5號線"]\`）。
+3. **前段步行＋乘車＋後段步行三段拆解**：
    - 填寫 \`board_stop\`（上車站牌／地鐵站純當地語言名稱，韓國填純韓文）與 \`alight_stop\`（下車站牌／地鐵站純當地語言名稱，韓國填純韓文）。
    - 填寫 \`pre_walk_mins\`（從出發地走到上車站的分鐘數）、\`ride_mins\`（搭車分鐘數）、\`post_walk_mins\`（下車走到目的地的分鐘數）。
-3. **班距與預計下一班車時間推算**：
-   - 填寫 \`headway_info\`：說明該時段（考慮出發時間 ${whenText} 與走到站牌時間）的平均發車班距、首末班車時間，以及預估可搭上的最近一班車時間（例如：「尖峰班距約 6～10 分鐘，預計抵達站牌後 5 分鐘內有車，末班車 23:50」）。
-4. 務必包含一項全程步行方案（\`nav_mode\`: "walking"，\`cost_min\`: 0，\`cost_max\`: 0）。
+4. **班距與預計下一班車時間推算**：
+   - 填寫 \`headway_info\`：說明該時段（考慮出發時間 ${whenText} 與走到站牌時間）的平均發車班距、首末班車時間，以及預估可搭上的最近一班車時間。
+5. 務必包含一項全程步行方案（\`nav_mode\`: "walking"，\`cost_min\`: 0，\`cost_max\`: 0）。
 
 請嚴格只輸出合法 JSON 物件（不要加任何前後說明文字）：
 {
-  "overview": "一句話總結「${origin}」到「${dest}」實際距離、在「${whenText}」的營運與夜間加成提醒，以及最佳方案",
-  "origin_local": "出發地的乾淨當地標準門牌地址（台灣填繁體中文地址；韓國填純韓文道路名地址，不要加括號）",
-  "dest_local": "目的地的乾淨當地標準門牌地址（台灣填繁體中文地址；韓國填純韓文地名或韓文道路名地址，不要加括號）",
+  "overview": "一句話總結「${origin}」到「${dest}」實際位置與距離、在「${whenText}」的營運與夜間加成提醒，以及最佳方案",
+  "origin_local": "出發地的乾淨當地標準道路名地址或地標名（台灣填繁體中文；韓國填純韓文如 서울 서대문구 창천동 501-16，絕不加郵遞區號或括號）",
+  "dest_local": "目的地的乾淨當地標準道路名地址或地標名（台灣填繁體中文；韓國填純韓文如 KBS아레나，絕不加郵遞區號或括號）",
   "options": [
     {
       "mode": "市區公車（直達／轉乘）或 地鐵 或 計程車 或 全程步行",
       "transit_type": "bus 或 rail 或 taxi 或 walk",
-      "line_numbers": ["652", "6629"],
+      "line_numbers": ["601", "652"],
       "badge": "推薦標籤（如：免轉乘直達、最省錢、深夜首選，停駛則留空）",
       "op_status": "open 或 warn 或 closed",
       "op_note": "簡短營運狀態（如：正常營運中、末班車注意、已收班停駛、24小時直達）",
@@ -628,7 +644,7 @@ ${geoPromptBlock}
   ]
 }`;
 
-    statusText.textContent = 'AI 正在查詢具體公車號碼、班距與前後段步行時間...';
+    statusText.textContent = 'AI 正在轉換地址並查詢公車號碼、班距與前後段步行時間...';
 
     const startIdx = geminiKeyIdx++;
     let lastErr = '所有模型皆無法回應';
@@ -672,6 +688,21 @@ ${geoPromptBlock}
           }
           const parsed = extractJsonObject(rawText);
 
+          // 若一開始舊地番沒定位到，用 AI 轉換後的乾淨標準地址補做一次精準定位與路網實測
+          let finalGeoStart = geoStart;
+          let finalGeoEnd = geoEnd;
+          let finalRoadMetrics = roadMetrics;
+
+          if (!finalGeoStart && parsed.origin_local) {
+            finalGeoStart = await geocodeExactAddress(parsed.origin_local, city, meta.countryCode);
+          }
+          if (!finalGeoEnd && parsed.dest_local) {
+            finalGeoEnd = await geocodeExactAddress(parsed.dest_local, city, meta.countryCode);
+          }
+          if (!finalRoadMetrics && finalGeoStart && finalGeoEnd) {
+            finalRoadMetrics = await getRealRoadMetrics(finalGeoStart, finalGeoEnd);
+          }
+
           if (Array.isArray(parsed.options)) {
             statusText.textContent = '正在用路網實測上車前與下車後步行距離...';
             const stopGeoCache = {};
@@ -692,25 +723,25 @@ ${geoPromptBlock}
                 opt.transit_type = 'walk';
                 opt.cost_min = 0;
                 opt.cost_max = 0;
-                if (roadMetrics) {
-                  opt.distance_km = roadMetrics.walkKm;
-                  opt.duration_text = formatDurationMinutes(roadMetrics.walkMins);
+                if (finalRoadMetrics) {
+                  opt.distance_km = finalRoadMetrics.walkKm;
+                  opt.duration_text = formatDurationMinutes(finalRoadMetrics.walkMins);
                 }
                 return;
               }
 
               if (opt.nav_mode === 'transit') {
-                if (geoStart && opt.board_stop) {
+                if (finalGeoStart && opt.board_stop) {
                   const gBoard = await getCachedStopGeo(opt.board_stop);
-                  const leg1 = await getWalkLegMetrics(geoStart, gBoard);
+                  const leg1 = await getWalkLegMetrics(finalGeoStart, gBoard);
                   if (leg1 && leg1.mins <= 45) {
                     opt.pre_walk_mins = leg1.mins;
                     opt.pre_walk_meters = leg1.meters;
                   }
                 }
-                if (geoEnd && opt.alight_stop) {
+                if (finalGeoEnd && opt.alight_stop) {
                   const gAlight = await getCachedStopGeo(opt.alight_stop);
-                  const leg2 = await getWalkLegMetrics(gAlight, geoEnd);
+                  const leg2 = await getWalkLegMetrics(gAlight, finalGeoEnd);
                   if (leg2 && leg2.mins <= 45) {
                     opt.post_walk_mins = leg2.mins;
                     opt.post_walk_meters = leg2.meters;
@@ -723,22 +754,22 @@ ${geoPromptBlock}
               }
             }));
 
-            if (!hasWalk && roadMetrics) {
+            if (!hasWalk && finalRoadMetrics) {
               parsed.options.push({
                 mode: '全程步行（確切地址直達）',
                 transit_type: 'walk',
                 line_numbers: [],
-                badge: roadMetrics.walkMins <= 25 ? '短距離推薦' : '免車資',
+                badge: finalRoadMetrics.walkMins <= 25 ? '短距離推薦' : '免車資',
                 op_status: 'open',
                 op_note: '隨時可出發',
                 nav_mode: 'walking',
-                duration_text: formatDurationMinutes(roadMetrics.walkMins),
-                distance_km: roadMetrics.walkKm,
+                duration_text: formatDurationMinutes(finalRoadMetrics.walkMins),
+                distance_km: finalRoadMetrics.walkKm,
                 cost_min: 0,
                 cost_max: 0,
                 is_per_vehicle: false,
-                fare_basis: `依實測步行距離 ${roadMetrics.walkKm} km、一般步行時速 4.5 km/h 估算`,
-                route_detail: `從「${origin}」沿市區人行道路網直接步行前往「${dest}」，全段約 ${roadMetrics.walkKm} 公里。`
+                fare_basis: `依實測步行距離 ${finalRoadMetrics.walkKm} km、一般步行時速 4.5 km/h 估算`,
+                route_detail: `從「${parsed.origin_local || origin}」沿市區人行道路網直接步行前往「${parsed.dest_local || dest}」，全段約 ${finalRoadMetrics.walkKm} 公里。`
               });
             }
 
@@ -753,12 +784,12 @@ ${geoPromptBlock}
             city,
             whenText,
             rawTime,
-            geoStart,
-            geoEnd,
-            roadMetrics
+            geoStart: finalGeoStart,
+            geoEnd: finalGeoEnd,
+            roadMetrics: finalRoadMetrics
           };
           renderRouteCards(lastResultData);
-          statusText.textContent = `規劃完成（含公車號碼與前後步行，使用 ${model}）`;
+          statusText.textContent = `規劃完成（已自動轉換標準地址，使用 ${model}）`;
           calcBtn.disabled = false;
           return;
         } catch (err) {
@@ -794,8 +825,8 @@ ${geoPromptBlock}
   function buildMapNavigation(data, opt) {
     const curr = data.currency || activeCurrency;
     const navMode = opt.nav_mode;
-    const localStart = (data.origin_local || data.origin).trim();
-    const localEnd = (data.dest_local || data.dest).trim();
+    const localStart = cleanAddressForGeocode(data.origin_local || data.origin);
+    const localEnd = cleanAddressForGeocode(data.dest_local || data.dest);
 
     if (curr === 'KRW') {
       const pathType = navMode === 'driving' ? '1' : (navMode === 'walking' ? '2' : '0');
@@ -845,8 +876,8 @@ ${geoPromptBlock}
 
   function renderRouteCards(data) {
     const curr = data.currency || activeCurrency;
-    const localStart = data.origin_local || data.origin;
-    const localEnd = data.dest_local || data.dest;
+    const localStart = cleanAddressForGeocode(data.origin_local || data.origin);
+    const localEnd = cleanAddressForGeocode(data.dest_local || data.dest);
 
     const geoPills = [];
     if (data.geoStart) {
@@ -865,7 +896,7 @@ ${geoPromptBlock}
         <div><b>💡 點對點總覽（${escapeHtml(data.whenText || '')}）：</b>${escapeHtml(data.overview)}</div>
         ${geoPills.length ? `<div class="geo-status-row">${geoPills.join('')}</div>` : ''}
         <div class="local-copy-row">
-          <span>標準門牌／地名：<b>${escapeHtml(localStart)}</b> → <b>${escapeHtml(localEnd)}</b></span>
+          <span>轉換標準地址：<b>${escapeHtml(localStart)}</b> → <b>${escapeHtml(localEnd)}</b></span>
           <div style="display:flex;gap:6px;">
             <button type="button" class="copy-mini-btn" id="copyStartBtn">複製起點</button>
             <button type="button" class="copy-mini-btn" id="copyEndBtn">複製終點</button>
@@ -896,7 +927,6 @@ ${geoPromptBlock}
       const opPrefix = isClosed ? '🚫 已收班：' : (isWarn ? '⚠️ 末班注意：' : '✅ ');
       const opText = opt.op_note || (isClosed ? '該時段已停駛' : '正常營運');
 
-      // 可搭乘的公車號碼／地鐵路線徽章列
       let lineBadgesHtml = '';
       if (Array.isArray(opt.line_numbers) && opt.line_numbers.length > 0) {
         const isBus = opt.transit_type === 'bus' || /公車|巴士/.test(opt.mode || '');
@@ -909,7 +939,6 @@ ${geoPromptBlock}
         `;
       }
 
-      // 預計抵達站牌時間 ＋ 班距／下一班車推算列
       let nextBusHtml = '';
       if (opt.nav_mode === 'transit' && (opt.headway_info || typeof opt.pre_walk_mins === 'number')) {
         const arriveStopTime = (data.rawTime && typeof opt.pre_walk_mins === 'number')
@@ -926,7 +955,6 @@ ${geoPromptBlock}
         `;
       }
 
-      // 三段步行＋乘車時間拆解條
       let walkLegsHtml = '';
       if (opt.nav_mode === 'transit' && (typeof opt.pre_walk_mins === 'number' || typeof opt.post_walk_mins === 'number')) {
         const preDist = opt.pre_walk_meters ? `（${opt.pre_walk_meters}m）` : '';
