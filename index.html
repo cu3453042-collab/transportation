@@ -64,6 +64,7 @@
     .line-badge-label { font-size: 11px; color: #94a3b8; font-weight: 700; }
     .line-chip { background: #1e3a8a; color: #93c5fd; border: 1px solid #3b82f6; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.3px; }
     .line-chip.bus { background: #064e3b; color: #6ee7b7; border-color: #10b981; }
+    .line-chip.bus.fastest { background: #047857; color: #fff; border-color: #34d399; }
     .line-chip.transfer { background: #3b0764; color: #e9d5ff; border-color: #a855f7; }
     .next-bus-bar { background: #131c31; border: 1px solid #2e4063; border-radius: 9px; padding: 8px 11px; font-size: 12px; color: #e2e8f0; display: flex; flex-direction: column; gap: 3px; }
     .next-bus-main { font-weight: 700; color: #7dd3fc; }
@@ -117,7 +118,7 @@
 </header>
 
 <div id="status">
-  <span id="statusText">免綁卡｜全列所有免轉乘直達公車號碼，需轉乘路線獨立分欄顯示</span>
+  <span id="statusText">免綁卡｜全列直達車號，時間以最快直達快線為基準（不因支線灌水）</span>
   <span id="fxTimeText" style="color:#94a3b8;"></span>
 </div>
 
@@ -152,7 +153,7 @@
 
   <div id="resultList">
     <div class="empty-box">
-      系統會將<b>【所有免轉乘直達公車號碼】</b>全部列在同一張主卡（方便在站牌看哪台先來就搭哪台），並將<b>【需轉乘公車／地鐵轉乘方案】</b>獨立列在另一張卡片。
+      系統會將<b>【所有免轉乘直達公車號碼】</b>按速度由快到慢全列在同一張主卡（<b>時間精準鎖定最快快線，不被慢速支線拉長</b>），並將<b>【需轉乘路線】</b>獨立列在另一張卡片。
     </div>
   </div>
 </main>
@@ -190,7 +191,7 @@
       countryCode: 'tw',
       defaultCity: '台中',
       decimals: 0,
-      modesHint: '① 免轉乘直達公車（全列所有可一車直達的公車號碼，如 300、301、302、303、304、309、310 或 35、73 等）；② 需轉乘公車／公車轉捷運（獨立一欄）；③ 捷運／台鐵／高鐵；④ 計程車／Uber',
+      modesHint: '① 免轉乘直達公車（全列所有可一車直達的公車號碼，最快幹線排第一）；② 需轉乘公車／公車轉捷運（獨立一欄）；③ 捷運／台鐵／高鐵；④ 計程車／Uber',
       originPlaceholder: '出發地（例：國立中興大學、台中市南區興大路145號）',
       destPlaceholder: '目的地（例：台中火車站、高鐵台中站）'
     },
@@ -199,7 +200,7 @@
       countryCode: 'kr',
       defaultCity: '首爾',
       decimals: 2,
-      modesHint: '① 免轉乘直達快線公車（全列所有可一車直達的藍色幹線／支線公車號碼，如 601、605、652、6629 等）；② 需轉乘公車／公車轉地鐵方案（獨立一欄）；③ 首爾地鐵（如 2號線轉5號線／9號線）；④ 計程車／Kakao T',
+      modesHint: '① 免轉乘直達快線公車（全列所有可一車直達的藍色幹線／支線公車號碼，最快藍色幹線排第一）；② 需轉乘公車／公車轉地鐵方案（獨立一欄）；③ 首爾地鐵（如 2號線轉5號線／9號線）；④ 計程車／Kakao T',
       originPlaceholder: '出發地（貼上訂房網韓文地址，含舊地番與郵遞區號均可）',
       destPlaceholder: '目的地（例：KBS Arena、明洞站）'
     },
@@ -208,7 +209,7 @@
       countryCode: 'jp',
       defaultCity: '東京',
       decimals: 3,
-      modesHint: '① 免轉乘直達巴士／路線（全列所有可一車直達的系統號碼）；② 需轉乘公車／巴士轉地鐵方案（獨立一欄）；③ JR／東京地鐵；④ 計程車／GO',
+      modesHint: '① 免轉乘直達巴士／路線（全列所有可一車直達的系統號碼，最快線排第一）；② 需轉乘公車／巴士轉地鐵方案（獨立一欄）；③ JR／東京地鐵；④ 計程車／GO',
       originPlaceholder: '出發地（貼上飯店日文或英文確切地址）',
       destPlaceholder: '目的地（例：東京巨蛋、渋谷站）'
     },
@@ -217,7 +218,7 @@
       countryCode: 'th',
       defaultCity: '曼谷',
       decimals: 4,
-      modesHint: '① 免轉乘直達冷氣公車（全列所有可一車直達的路線號碼）；② 需轉乘公車／巴士轉BTS或MRT方案（獨立一欄）；③ BTS 空鐵／MRT 地鐵；④ 計程車／Grab／Bolt',
+      modesHint: '① 免轉乘直達冷氣公車（全列所有可一車直達的路線號碼，最快線排第一）；② 需轉乘公車／巴士轉BTS或MRT方案（獨立一欄）；③ BTS 空鐵／MRT 地鐵；④ 計程車／Grab／Bolt',
       originPlaceholder: '出發地（貼上飯店英文或泰文確切地址）',
       destPlaceholder: '目的地（例：Impact Arena、暹羅百麗宮）'
     }
@@ -367,5 +368,4 @@
     const cached = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null');
     if (!forceRefresh && cached && (Date.now() - cached.savedAt < 6 * 3600 * 1000)) {
       autoRates = { ...cached.rates, TWD: 1 };
-      syncUiForCurrency(activeCurrency, false);
-      fxTimeText.textContent = `外幣快取 (${new Date
+      syncUiForCurrency(
